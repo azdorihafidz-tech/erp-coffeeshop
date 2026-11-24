@@ -1537,8 +1537,8 @@ Rekomendasi takaran (belum disetujui, perlu validasi Owner):
 - [ ] Go-live: isi stok ES BATU (ICE "Habis" sampai ada stok)
 
 ### 12.26 Laporan Bahan Baku / Konsumsi / Produksi (2026-11-24, lihat 4.63)
-- [x] Langkah 1–4 + skrip deploy + gladi (4.63) — commit lokal, belum push
-- [ ] Owner: setuju push, lalu per instalasi (demo → go-live → WONGKO PI): backup → Update from Remote → Deploy → SEGERA `/deploy-laporan-bahan.php?confirm=YES-BAHAN463&tahap=simulasi` → `&tahap=jalankan` (syarat: deploy-porting-dimsum.php sudah dijalankan)
+- [x] Langkah 1–4 + skrip deploy + gladi (4.63) — push ke origin/main 2026-11-24 (`045bd66`)
+- [ ] Owner: per instalasi (demo → go-live → WONGKO PI): backup → Update from Remote → Deploy → SEGERA `/deploy-laporan-bahan.php?confirm=YES-BAHAN463&tahap=simulasi` → `&tahap=jalankan` (syarat: deploy-porting-dimsum.php sudah dijalankan)
 - [ ] Setelah ketiganya: hapus `public/deploy-laporan-bahan.php` dari repo
 - [ ] Owner go-live: perbaiki 6 komposisi bertakaran salah satuan (VD ROBUSTA, VD ARABIKA, L LEMONTEA, 3 menu Bakso) lalu cek Per 1 produk di Laporan Bahan Baku
 - [ ] Opsional: beri Admin Pusat izin Laporan → Konsumsi Bahan & Produk (bawaan masih Owner saja)
