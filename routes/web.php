@@ -335,6 +335,7 @@ Route::middleware(['auth', 'verified', 'cabang'])->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/create', 'create')->name('create');
         Route::post('/', 'store')->name('store');
+        Route::get('/laporan', [\App\Http\Controllers\LaporanProduksiController::class, 'index'])->name('laporan'); // 4.63 — wajib di atas /{produksi}
         Route::get('/{produksi}', 'show')->name('show');
         Route::post('/{produksi}/batalkan', 'batalkan')->name('batalkan');
     });

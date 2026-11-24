@@ -202,7 +202,7 @@ MD,
         'ringkasan' => 'Ada 3 tempat resep: komposisi Produk Jual, Master Bumbu Pusat, Resep Produksi. Bedanya kapan bahan dipotong.',
         'izin' => ['master.produk_jual.view', 'master.resep_bumbu.view', 'produksi.view'],
         'route_names' => [],
-        'terkait' => ['produk-jual', 'master-bumbu-pusat', 'produksi', 'laporan-bahan-kasir'],
+        'terkait' => ['produk-jual', 'master-bumbu-pusat', 'produksi', 'laporan-bahan-kasir', 'laporan-produksi'],
         'kata_kunci' => 'resep komposisi takaran bahan per gelas per porsi hpp modal bumbu sirup racikan',
         'konten' => <<<'MD'
 ## Ada 3 tempat resep

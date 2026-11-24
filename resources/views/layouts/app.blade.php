@@ -768,7 +768,7 @@
         @endcanany
 
         <!-- STOK & GUDANG -->
-        @canany(['stok.view', 'stok.request', 'stok.transfer', 'master.meja.view', 'produksi.view', 'kiriman.view', 'retur.view', 'stok_opname.view', 'stok_opname.hitung', 'stok_opname.ajukan', 'stok_opname.setujui', 'stok_opname.stok_rusak'])
+        @canany(['stok.view', 'stok.request', 'stok.transfer', 'master.meja.view', 'produksi.view', 'produksi.laporan.view', 'kiriman.view', 'retur.view', 'stok_opname.view', 'stok_opname.hitung', 'stok_opname.ajukan', 'stok_opname.setujui', 'stok_opname.stok_rusak'])
         <div class="nav-section-title">Stok & Gudang</div>
         @can('stok.view')
         <a href="{{ route('stok.dashboard') }}"
@@ -833,11 +833,20 @@
         @endcan
         @can('produksi.view')
         <a href="{{ route('produksi.index') }}"
-           class="nav-link {{ request()->routeIs('produksi.*') ? 'active' : '' }}">
+           class="nav-link {{ request()->routeIs('produksi.*') && ! request()->routeIs('produksi.laporan') ? 'active' : '' }}">
             <i class="bi bi-fire"></i>
             <span>Produksi</span>
         </a>
         @endcan
+        @if(Route::has('produksi.laporan'))
+        @can('produksi.laporan.view')
+        <a href="{{ route('produksi.laporan') }}"
+           class="nav-link {{ request()->routeIs('produksi.laporan') ? 'active' : '' }}">
+            <i class="bi bi-graph-up"></i>
+            <span>Laporan Produksi</span>
+        </a>
+        @endcan
+        @endif
         @can('master.bahan_baku.view')
         <a href="{{ route('master.bahan-baku.index') }}"
            class="nav-link {{ request()->routeIs('master.bahan-baku.*') ? 'active' : '' }}">

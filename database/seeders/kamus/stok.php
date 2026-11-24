@@ -282,7 +282,8 @@ MD,
         'letak' => 'Stok & Gudang → Produksi',
         'ringkasan' => 'Gudang mengolah bahan mentah jadi bahan setengah jadi (mis. saus, sirup racikan, cup kopi isi) berdasarkan Resep Produksi.',
         'izin' => ['produksi.view'],
-        'route_names' => ['produksi.*'],
+        // Daftar spesifik (bukan produksi.*): KamusMenu::untukRoute() memakai entri pertama yang cocok — produksi.* ikut menangkap halaman Laporan Produksi
+        'route_names' => ['produksi.index', 'produksi.create', 'produksi.store', 'produksi.show', 'produksi.batalkan', 'produksi.resep.*'],
         'terkait' => ['bahan-baku', 'master-bumbu-pusat', 'kiriman-cabang', 'cara-membuat-resep'],
         'kata_kunci' => 'produksi masak olah bahan setengah jadi saus sirup racikan cup kopi isi batch produksi resep produksi hasil produksi',
         'konten' => <<<'MD'
@@ -313,6 +314,55 @@ Kalau stok satu bahan kurang, produksi ditolak dan pesan menyebut semua bahan ya
 ## Menu yang mirip & bedanya
 - **Komposisi Produk Jual / Bumbu Pusat** — bahan dipotong **saat produk dijual** di POS. Produksi = bahan dipotong **saat diolah** di gudang, hasilnya jadi stok.
 - **Roastery** — pengolahan biji kopi (processing, roasting, grinding, packing) punya menunya sendiri.
+- **Laporan Produksi** — rekap per periode: hasil vs rencana (susut), biaya bahan, bahan yang terpakai.
+MD,
+    ],
+
+    [
+        'slug' => 'laporan-produksi', 'judul' => 'Laporan Produksi', 'kelompok' => 'Stok & Gudang', 'urutan' => 55,
+        'letak' => 'Stok & Gudang → Laporan Produksi (juga tab di halaman Produksi)',
+        'ringkasan' => 'Rekap produksi gudang per periode, dua tab terpisah: Hasil Produksi (rencana vs hasil nyata, susut, biaya, modal/unit) dan Bahan untuk Produksi (bahan terpakai & barang hasil yang memakainya).',
+        'izin' => ['produksi.laporan.view'],
+        'route_names' => ['produksi.laporan'],
+        'terkait' => ['produksi', 'laporan-bahan-kasir', 'laporan-konsumsi-bahan', 'cara-membuat-resep', 'roastery-dashboard'],
+        'kata_kunci' => 'laporan produksi hasil produksi susut rendemen yield bahan produksi biaya produksi modal produksi gudang olah masak saus sirup racikan cup kopi isi',
+        'konten' => <<<'MD'
+## Fungsi
+Melihat hasil produksi gudang dalam satu periode: berapa yang direncanakan, berapa yang benar-benar jadi (**susut**), berapa biaya bahannya, dan bahan apa yang terpakai. Dua tab terpisah — isinya tidak dicampur:
+
+| Tab | Isi |
+|---|---|
+| **Hasil Produksi** | Per barang hasil: kali produksi, rencana, hasil nyata, susut, % hasil (merah di bawah 95%), biaya bahan, modal/unit. **Rincian** = setiap produksi (klik kode → detail produksi) |
+| **Bahan untuk Produksi** | Per bahan: jumlah terpakai, biaya, % dari total. **Rincian** = barang hasil yang memakainya, **Per 1 rencana** (takaran resep) vs **Per 1 hasil nyata** (merah kalau >5% di atas takaran) |
+
+## Supaya menu ini muncul & bisa dipakai
+- Centangan **Laporan Produksi** di Role & Hak Akses (bawaan: Admin Pusat, Admin Gudang). Tidak perlu centangan Lihat Produksi.
+- Hanya gudang (cabang tipe **Gudang Pusat**) yang boleh Anda akses — sama dengan menu Produksi. Tanpa gudang, halaman menampilkan petunjuk membuat cabang Gudang Pusat.
+- Data berasal dari **Produksi → Catat Produksi**. Belum ada produksi = laporan kosong.
+- Termasuk paket modul **Produksi**.
+
+## Cara menghitung
+- Bahan dipotong sesuai **jumlah rencana**; barang hasil masuk stok sebanyak **hasil nyata**.
+- **Susut** = rencana − hasil nyata. **% Hasil** = hasil nyata ÷ rencana.
+- **Modal / unit** = biaya bahan ÷ hasil nyata (tanda * = ada produksi yang modalnya diisi manual — modal stok memakai angka manual itu).
+- Produksi **dibatalkan** tidak dihitung. Barang yang sama di beberapa gudang jadi satu baris saat semua gudang.
+- Proses **Roastery** (Processing, Roasting, Grinding, Packing) tidak termasuk — lihat **Roastery → Dashboard**.
+
+## Apa yang terjadi kalau tombol diklik
+| Tombol | Stok | Kas | Laporan |
+|---|---|---|---|
+| Tab Hasil / Bahan | — | — | Berganti isi halaman |
+| Terapkan (periode, gudang, cari) / judul kolom | — | — | Hanya mengubah tampilan / urutan |
+| Rincian | — | — | Membuka rincian |
+| Export Excel / PDF | — | — | Mengunduh tab yang sedang dibuka |
+
+## Jangan
+- Jangan membandingkan jumlah antar barang/bahan yang satuannya berbeda.
+
+## Menu yang mirip & bedanya
+- **Produksi (Riwayat)** — daftar catatan produksi satu per satu, tempat mencatat & membatalkan. Laporan ini = rekapnya.
+- **Penjualan → Laporan Bahan Baku** — bahan yang terpakai dari **penjualan** (komposisi produk jual). Bahan produksi **tidak** dihitung di sana supaya tidak dobel — modalnya sudah masuk ke modal barang hasil.
+- **Roastery → Dashboard** — hasil (yield), susut, dan biaya proses biji kopi.
 MD,
     ],
 
