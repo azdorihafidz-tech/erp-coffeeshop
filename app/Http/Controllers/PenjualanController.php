@@ -578,11 +578,15 @@ class PenjualanController extends Controller
         $authUser = auth()->user();
         $query    = Order::with(['cabang', 'kasir']);
 
-        // Filter per cabang
-        if (!$authUser->canAccessAllBranches()) {
-            $cabangId = session('active_cabang_id') ?? $authUser->defaultCabangId();
+        // 4.63 (porting dimsum 4.54) — filter cabang = cabang aktif di header. Dulu role akses
+        // semua cabang (Owner/Admin Pusat/Tim IT) selalu melihat semua cabang walau cabang di
+        // header sudah dipilih, dan role cabang memakai sesi mentah. null = "Semua Cabang";
+        // role cabang selalu cabangnya sendiri (tanpa cabang = -1 → kosong).
+        $cabangId = \App\Support\CabangLaporan::id($authUser);
+        if ($cabangId !== null) {
             $query->where('cabang_id', $cabangId);
         }
+        $namaCabangAktif = $cabangId ? \App\Models\Cabang::whereKey($cabangId)->value('nama_cabang') : null;
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
@@ -614,7 +618,7 @@ class PenjualanController extends Controller
         $statuses = StatusOrder::cases();
         $tipes    = TipeOrder::cases();
 
-        return view('penjualan.index', compact('orders', 'statuses', 'tipes'));
+        return view('penjualan.index', compact('orders', 'statuses', 'tipes', 'cabangId', 'namaCabangAktif'));
     }
 
     /**

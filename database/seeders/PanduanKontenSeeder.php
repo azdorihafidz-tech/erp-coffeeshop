@@ -992,7 +992,7 @@ Melihat dan mengelola seluruh riwayat transaksi penjualan yang sudah dicatat di 
 
 ## Langkah-langkah
 
-1. Buka menu **Penjualan → Riwayat Penjualan** dari sidebar
+1. Buka menu **Penjualan → Riwayat Penjualan** dari sidebar. Order yang tampil mengikuti **cabang yang dipilih di pojok kanan atas** (nama cabangnya tertulis di bawah judul). Owner/Admin Pusat bisa memilih **Semua Cabang** — tabel lalu menampilkan kolom **Cabang**. Role cabang (Manajer, Kasir, dst.) selalu melihat cabangnya sendiri.
 2. Gunakan filter untuk mempersempit pencarian:
    - **Cari nomor / pelanggan** — ketik nomor order atau nama pelanggan
    - **Semua Status** — filter berdasarkan status order (Menunggu, Proses, Selesai, Dibatalkan)

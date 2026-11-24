@@ -131,7 +131,7 @@ MD,
 Melihat order yang sudah dibuat di cabang aktif, lalu memperbaikinya kalau ada yang salah.
 
 ## Supaya menu ini muncul & bisa dipakai
-- Data yang tampil mengikuti **cabang di pojok kanan atas**. "Semua Cabang" hanya untuk role yang boleh melihat semua cabang. Detail/struk order cabang lain ditolak.
+- Data yang tampil mengikuti **cabang di pojok kanan atas** (nama cabangnya tertulis di bawah judul). "Semua Cabang" hanya untuk role yang boleh melihat semua cabang — tabel lalu menampilkan kolom **Cabang**. Role cabang selalu melihat cabangnya sendiri. Detail/struk order cabang lain ditolak.
 - Setiap tombol punya centangan sendiri di Role & Hak Akses: **Batalkan Order**, **Kembalikan Order Dibatalkan**, **Edit Order**, **Hapus Order**. Tombol tidak tampil kalau centangannya tidak ada.
 
 ## Status order
