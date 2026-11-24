@@ -2,7 +2,7 @@
 
 Sumber: `erp-dimsum/PORTING_DIMSUM_4.54.md` + CLAUDE.md dimsum 4.54 (hanya dibaca).
 Keputusan Owner di bagian 3 dokumen itu **final** — tidak ditanyakan ulang.
-Status: **menunggu persetujuan Owner**. Belum ada kode yang diubah.
+Status: **disetujui Owner 2026-11-24** ("ikuti saran" — Roastery tidak masuk Laporan Produksi). Dikerjakan: CLAUDE.md 4.63.
 
 ---
 
