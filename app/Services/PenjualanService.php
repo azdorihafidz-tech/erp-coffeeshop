@@ -227,6 +227,10 @@ class PenjualanService
             $hpp = $this->potongStokUntukItem($masterItem, (float) $orderItem->qty, $cabangId, $order);
             $orderItem->update(['hpp' => $hpp]);
 
+            if (! $isKirim) {
+                $this->catatBahanTerpakai($order, $orderItem); // 4.63 — Laporan Bahan Baku
+            }
+
             if ($isKirim) {
                 foreach ($this->rincianPotong as $r) {
                     $order->kirimanItems()->create([
@@ -486,6 +490,46 @@ class PenjualanService
         }
 
         return 0.0;
+    }
+
+    /**
+     * 4.63 (porting dimsum 4.54) — simpan bahan yang baru saja terpotong untuk
+     * 1 baris order ($this->rincianPotong) beserta modal FIFO-nya ke
+     * order_item_bahan. Hanya pencatatan untuk laporan: kalau tabel belum ada
+     * atau penyimpanan gagal, transaksi kasir TETAP jalan (savepoint + try/catch).
+     */
+    private function catatBahanTerpakai(Order $order, OrderItem $orderItem): void
+    {
+        try {
+            if (empty($this->rincianPotong) || ! \App\Models\OrderItemBahan::siap()) {
+                return;
+            }
+
+            $kini = now();
+            $baris = [];
+            foreach ($this->rincianPotong as $r) {
+                if ((float) $r['qty'] <= 0) {
+                    continue;
+                }
+                $baris[] = [
+                    'order_id'      => $order->id,
+                    'order_item_id' => $orderItem->id,
+                    'item_id'       => $r['item_id'],
+                    'qty'           => $r['qty'],
+                    'nilai'         => round((float) $r['hpp'], 2),
+                    'perkiraan'     => false,
+                    'created_at'    => $kini,
+                    'updated_at'    => $kini,
+                ];
+            }
+            if (! $baris) {
+                return;
+            }
+
+            DB::transaction(fn () => DB::table('order_item_bahan')->insert($baris));
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /**

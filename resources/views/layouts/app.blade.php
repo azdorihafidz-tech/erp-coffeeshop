@@ -555,7 +555,7 @@
         </a>
 
         <!-- PENJUALAN -->
-        @canany(['order.view', 'order.create', 'kasir.layout-meja.view', 'kasir.queue.view', 'penjualan.laporan_transaksi.view', 'penjualan.laporan_produk.view', 'penjualan.laporan_kategori.view'])
+        @canany(['order.view', 'order.create', 'kasir.layout-meja.view', 'kasir.queue.view', 'penjualan.laporan_transaksi.view', 'penjualan.laporan_produk.view', 'penjualan.laporan_kategori.view', 'penjualan.laporan_bahan.view'])
         <div class="nav-section-title">Penjualan</div>
         @can('order.create')
         <a href="{{ route('penjualan.pos') }}"
@@ -618,6 +618,16 @@
             <span>Laporan Kategori</span>
         </a>
         @endcan
+        {{-- 4.63 — Route::has: cache route lama (sebelum Deploy) tidak membuat semua halaman error 500 --}}
+        @if(Route::has('penjualan.laporan.bahan'))
+        @can('penjualan.laporan_bahan.view')
+        <a href="{{ route('penjualan.laporan.bahan') }}"
+           class="nav-link {{ request()->routeIs('penjualan.laporan.bahan') ? 'active' : '' }}">
+            <i class="bi bi-basket2"></i>
+            <span>Laporan Bahan Baku</span>
+        </a>
+        @endcan
+        @endif
         @can('pelanggan.view')
         <a href="{{ route('pelanggan.index') }}"
            class="nav-link {{ request()->routeIs('pelanggan.*') ? 'active' : '' }}">

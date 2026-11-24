@@ -87,6 +87,7 @@ class RolePermissionSeeder extends Seeder
             'closing.view', 'closing.create', 'closing.finalize', 'closing.konsolidasi', 'closing.export',
             'dashboard.owner.view', 'laporan.setoran_kasir.view', 'laporan.setoran_kasir.export',
             ...StokOpnameSeeder::ROLE_DEFAULTS['admin_pusat'], // Stok Opname (porting dimsum 4.52)
+            LaporanBahanSeeder::IZIN, LaporanBahanSeeder::IZIN_PRODUKSI, // 4.63
         ],
 
         'admin_gudang' => [
@@ -132,6 +133,7 @@ class RolePermissionSeeder extends Seeder
             // Master Varian Produk (Tahap 2 D'mentai) — DB+Model saja, UI Tahap 3
             'master.item_varian.view', 'master.item_varian.create', 'master.item_varian.edit', 'master.item_varian.delete',
             ...StokOpnameSeeder::ROLE_DEFAULTS['admin_gudang'], // Stok Opname (porting dimsum 4.52)
+            LaporanBahanSeeder::IZIN_PRODUKSI, // 4.63
         ],
 
         'manajer_cabang' => [
@@ -186,6 +188,7 @@ class RolePermissionSeeder extends Seeder
             // yang mengunci (Final) Owner/Admin Pusat
             'closing.view', 'closing.create', 'closing.export',
             ...StokOpnameSeeder::ROLE_DEFAULTS['manajer_cabang'], // Stok Opname (porting dimsum 4.52)
+            LaporanBahanSeeder::IZIN, // 4.63 — ikut Laporan Produk
         ],
 
         'kasir' => [
@@ -221,6 +224,7 @@ class RolePermissionSeeder extends Seeder
             // Tahap 5 D'mentai — kasir submit Setoran Kasir harian
             'setoran_kasir.view', 'setoran_kasir.create',
             ...StokOpnameSeeder::ROLE_DEFAULTS['kasir'], // Stok Opname (porting dimsum 4.52)
+            LaporanBahanSeeder::IZIN, // 4.63 — ikut Laporan Produk
         ],
 
         'operator_produksi' => [
@@ -246,6 +250,7 @@ class RolePermissionSeeder extends Seeder
             // Kitchen Display (E5) — barista tandai item siap/komplain
             'kitchen.display.view', 'kitchen.item.mark',
             ...StokOpnameSeeder::ROLE_DEFAULTS['operator_produksi'], // Stok Opname (porting dimsum 4.52)
+            LaporanBahanSeeder::IZIN, // 4.63 — ikut Laporan Produk
         ],
 
         'helper' => [

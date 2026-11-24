@@ -60,9 +60,22 @@ class UpdateDatabaseService
         'stok_opname.stok_rusak' => ['admin_pusat', 'admin_gudang', 'manajer_cabang'],
         'stok_opname.ganti_rugi' => ['admin_pusat'],
         'stok_opname.laporan'    => ['admin_pusat', 'manajer_cabang'],
+        // 4.63 Laporan Bahan Baku (role lihat PERMISSION_IKUT) + Laporan Produksi
+        'penjualan.laporan_bahan.view' => [],
+        'produksi.laporan.view'        => ['admin_pusat', 'admin_gudang'],
     ];
 
-    public const SEEDERS = ['PermissionSeeder', 'PanduanKontenSeeder', 'TooltipKontenSeeder', 'KategoriCoaBackfillSeeder', 'StokOpnameSeeder', 'KamusMenuSeeder'];
+    /**
+     * Izin baru yang juga diberikan ke role yang SAAT ITU sudah memegang izin lain
+     * (hanya saat izin baru pertama kali dibuat). Laporan Bahan Baku ikut Laporan
+     * Produk: kalau Owner sudah mencabut Laporan Produk dari suatu role, role itu
+     * juga tidak mendapat Laporan Bahan Baku.
+     */
+    public const PERMISSION_IKUT = [
+        'penjualan.laporan_bahan.view' => 'penjualan.laporan_produk.view',
+    ];
+
+    public const SEEDERS = ['PermissionSeeder', 'PanduanKontenSeeder', 'TooltipKontenSeeder', 'KategoriCoaBackfillSeeder', 'StokOpnameSeeder', 'LaporanBahanSeeder', 'KamusMenuSeeder'];
 
     /** Tabel yang jumlah barisnya ditampilkan sebelum/sesudah, bukti data tidak hilang. */
     public const TABEL_CEK = ['orders', 'order_items', 'transaksi_keuangans', 'stocks', 'kas', 'users', 'cabangs'];
@@ -76,7 +89,7 @@ class UpdateDatabaseService
             if (isset($permMap[$nama])) {
                 continue; // sudah ada → centangan diatur Owner, tidak disentuh
             }
-            foreach ($roles as $role) {
+            foreach ($this->roleUntukIzinBaru($nama, $roles) as $role) {
                 $akanDitambah[] = "{$nama} → {$role}";
             }
         }
@@ -123,7 +136,7 @@ class UpdateDatabaseService
                     $log("Permission {$nama} tidak ditemukan — dilewati.", 'err');
                     continue;
                 }
-                foreach ($roles as $role) {
+                foreach ($this->roleUntukIzinBaru($nama, $roles) as $role) {
                     $ada = DB::table('role_permissions')->where('role', $role)->where('permission_id', $permMap[$nama])->exists();
                     if (!$ada) {
                         DB::table('role_permissions')->insert(['role' => $role, 'permission_id' => $permMap[$nama]]);
@@ -150,6 +163,19 @@ class UpdateDatabaseService
         }
 
         return $logs;
+    }
+
+    /** Role bawaan + role yang memegang izin sumber (PERMISSION_IKUT) saat ini. */
+    private function roleUntukIzinBaru(string $nama, array $roles): array
+    {
+        if ($sumber = self::PERMISSION_IKUT[$nama] ?? null) {
+            $roles = array_merge($roles, DB::table('role_permissions')
+                ->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
+                ->where('permissions.name', $sumber)
+                ->pluck('role_permissions.role')->all());
+        }
+
+        return array_values(array_unique(array_map(fn ($r) => $r instanceof \BackedEnum ? $r->value : (string) $r, $roles)));
     }
 
     public function jumlahData(): array

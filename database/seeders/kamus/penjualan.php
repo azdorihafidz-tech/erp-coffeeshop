@@ -60,7 +60,7 @@ Klik produk + varian yang sama dua kali → jumlahnya bertambah di baris yang sa
 ## Apa yang terjadi kalau tombol diklik
 | Tombol | Stok | Kas | Laporan |
 |---|---|---|---|
-| **PROSES ORDER** | Bahan komposisi dipotong (FIFO, batch tertua dulu); produk tanpa komposisi & Tambahan Gratis ber-Lacak Stok memotong stoknya sendiri. Modal (HPP) tercatat permanen di order | Kas "default" metode bayar bertambah sebesar **nilai order** (kembalian tidak ikut) | Masuk semua laporan penjualan, Laba Rugi, Setoran Kasir (bagian tunai) |
+| **PROSES ORDER** | Bahan komposisi dipotong (FIFO, batch tertua dulu); produk tanpa komposisi & Tambahan Gratis ber-Lacak Stok memotong stoknya sendiri. Modal (HPP) tercatat permanen di order, dan setiap bahan yang terpotong beserta nilainya dicatat untuk Laporan Bahan Baku (kalau pencatatan ini gagal, order tetap tersimpan) | Kas "default" metode bayar bertambah sebesar **nilai order** (kembalian tidak ikut) | Masuk semua laporan penjualan (termasuk Laporan Bahan Baku), Laba Rugi, Setoran Kasir (bagian tunai) |
 | **Save Bill** Dine-in dengan meja | Belum dipotong | Belum | Item masuk **bill meja** (Layout Meja, Kitchen Display); label cup item baru tercetak |
 | **Save Bill** lainnya | Belum dipotong | Belum | Bill Tersimpan (status Pending), belum dihitung laporan |
 | Bayar bill tersimpan / bill meja | Dipotong saat dibayar | Bertambah | Masuk laporan |
@@ -223,6 +223,8 @@ Hanya menampilkan data. Bisa diekspor ke Excel/PDF.
 ## Menu yang mirip & bedanya
 - **Laporan Kategori** — sama, tapi dijumlah per kategori produk.
 - **Laporan Transaksi** — per waktu (hari/bulan), bukan per produk.
+- **Laporan Bahan Baku** — bahan yang terpakai oleh produk-produk yang terjual ini.
+- **Laporan → Konsumsi Bahan & Produk** (tab Produk Jual) — angka yang sama untuk kantor pusat, plus perbandingan per cabang & tren 6 bulan.
 MD,
     ],
 
@@ -251,6 +253,59 @@ Hanya menampilkan data. Bisa diekspor ke Excel/PDF.
 MD,
     ],
 
+    [
+        'slug' => 'laporan-bahan-kasir', 'judul' => 'Laporan Bahan Baku', 'kelompok' => 'Penjualan', 'urutan' => 55,
+        'letak' => 'Penjualan → Laporan Bahan Baku',
+        'ringkasan' => 'Bahan yang terpakai dari penjualan (komposisi produk yang terjual): jumlah, transaksi, produk yang memakai, pemakaian per 1 produk, dan nilai modalnya.',
+        'izin' => ['penjualan.laporan_bahan.view'],
+        'route_names' => ['penjualan.laporan.bahan'],
+        'terkait' => ['laporan-produk-kasir', 'laporan-konsumsi-bahan', 'produk-jual', 'cara-membuat-resep'],
+        'kata_kunci' => 'laporan bahan baku bahan terpakai pemakaian bahan konsumsi bahan habis berapa bahan resep komposisi biji kopi susu gula cup tutup per produk',
+        'konten' => <<<'MD'
+## Fungsi
+Melihat bahan apa saja yang terpakai dari penjualan dan berapa banyak, per periode (Hari ini / Bulan ini / Tahun ini / Selama ini / rentang tanggal), di cabang yang dipilih di pojok kanan atas. Klik **N produk** di bawah nama bahan untuk melihat produk mana yang memakainya dan berapa per 1 produk.
+
+## Supaya menu ini muncul & bisa dipakai
+- Centangan **Laporan Bahan Baku (menu Penjualan)** di Role & Hak Akses. Saat pertama dipasang, centangan ini otomatis diberikan ke role yang **saat itu** memegang Laporan Produk.
+- **Nilai modal (Rp)** hanya tampil dengan centangan **Lihat Keuntungan di Laporan Penjualan**. Tanpa itu hanya jumlah yang tampil — nilainya juga tidak ikut ke Excel/PDF.
+- Produk jual harus punya **komposisi** di menu Produk Jual — produk tanpa komposisi (dan tanpa stok sendiri) tidak memotong bahan apa pun.
+- Role cabang (Manajer, Kasir, dst.) selalu melihat cabangnya sendiri; Owner/Admin Pusat mengikuti pilihan cabang di pojok kanan atas (termasuk Semua Cabang).
+- Termasuk paket modul **Penjualan**.
+
+## Cara menghitung
+| Kolom | Isi |
+|---|---|
+| Jumlah terpakai | Bahan yang terpotong dari stok saat order **dibayar** (POS, Bill Tersimpan, bill meja / pesanan QR), dalam satuan stok bahan itu. Bahan di dalam Bumbu Pusat dihitung sebagai bahan aslinya |
+| Transaksi | Jumlah order yang memakai bahan itu |
+| Per 1 produk (rincian) | Jumlah bahan ÷ jumlah produk yang memakainya |
+| Nilai modal | Harga pokok FIFO bahan yang keluar saat itu. Transaksi sebelum laporan ini ada = **perkiraan** (modal produk dibagi ke bahannya menurut Harga Beli Terakhir), ditandai di bawah tabel |
+
+- Bahan yang sama di beberapa cabang jadi satu baris saat Semua Cabang (barang berlaku untuk semua cabang).
+- Produk tanpa komposisi yang memotong stoknya sendiri (mis. pack kopi Roastery, Air Mineral) muncul sebagai bahan berjenis Produk Jual.
+- **Tidak dihitung**: order dibatalkan, order dihapus, Bill Tersimpan yang belum dibayar, **Kirim ke Cabang**, penjualan **Internal Roastery → outlet**, dan order koreksi retur (perpindahan barang — pemakaian dihitung di cabang yang menjual ke pelanggan).
+- Bahan yang keluar di luar penjualan (Produksi, proses Roastery, Pemakaian Perlengkapan, Penyesuaian Stok, Stok Opname) tidak masuk.
+- Order yang dibatalkan lalu **dikembalikan** dihitung sekali saja.
+
+## Apa yang terjadi kalau tombol diklik
+| Tombol | Stok | Kas | Laporan |
+|---|---|---|---|
+| Periode / Jenis barang / Cari / judul kolom | — | — | Hanya mengubah tampilan |
+| N produk | — | — | Membuka rincian produk pemakai |
+| Export Excel / PDF | — | — | Mengunduh isi yang sedang tampil |
+
+## Wajib
+- Lengkapi komposisi semua produk jual supaya pemakaian bahannya tercatat.
+
+## Jangan
+- Jangan membandingkan jumlah antar bahan yang satuannya berbeda (pcs vs kg).
+- Kalau muncul peringatan "transaksi belum punya catatan bahan", jangan dipakai untuk keputusan dulu — minta Tim IT menjalankan pengisian data lama.
+
+## Menu yang mirip & bedanya
+- **Laporan Produk** — produk yang terjual; laporan ini = bahan yang dipakai produk-produk itu.
+- **Laporan → Konsumsi Bahan & Produk** — versi kantor pusat: bisa pilih cabang, perbandingan per cabang, tren 6 bulan, plus tab Produk Jual dengan untung & margin. Angkanya sama.
+- **Stok Barang / Kartu Stok** — sisa stok & semua pergerakan (termasuk pembelian, transfer, penyesuaian), bukan hanya dari penjualan.
+MD,
+    ],
     [
         'slug' => 'pelanggan', 'judul' => 'Pelanggan', 'kelompok' => 'Penjualan', 'urutan' => 60,
         'letak' => 'Penjualan → Pelanggan',

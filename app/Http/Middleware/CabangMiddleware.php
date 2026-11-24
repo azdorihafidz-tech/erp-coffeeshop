@@ -18,7 +18,13 @@ class CabangMiddleware
             $user = $request->user();
 
             // Jika belum ada cabang aktif di session, set default
-            if (!session()->has('active_cabang_id')) {
+            // 4.63 (porting dimsum 4.54): exists(), bukan has() — has() menganggap null
+            // ("Semua Cabang" yang dipilih Owner/Admin Pusat di switcher) sebagai belum
+            // ada → dulu langsung dikembalikan ke cabang default sehingga "Semua Cabang"
+            // tidak pernah bertahan. Nilai kosong hanya dipertahankan untuk role yang
+            // memang boleh melihat semua cabang; role cabang tetap ke cabangnya.
+            $kosongTidakBoleh = session('active_cabang_id') === null && !$user->canAccessAllBranches();
+            if (!session()->exists('active_cabang_id') || $kosongTidakBoleh) {
                 $defaultCabangId = $user->defaultCabangId();
 
                 // Owner/Admin Pusat: default ke null (lihat semua)

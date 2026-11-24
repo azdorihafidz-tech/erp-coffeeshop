@@ -224,6 +224,7 @@ class PermissionSeeder extends Seeder
             ['name' => 'retur.terima', 'display_name' => 'Terima / Tolak Retur dari Cabang',         'group' => 'stok'],
             // Stok Opname (porting dimsum 4.52)
             ...StokOpnameSeeder::PERMISSIONS,
+            ...LaporanBahanSeeder::PERMISSIONS, // 4.63 Laporan Bahan Baku + Laporan Produksi
 
             // Audit retroaktif 3.8 (2026-09-24) — permission yang dipakai di sidebar/controller
             // sejak warisan Dimsum tapi TIDAK pernah dibuat (RolePermissionSeeder melewatinya diam-diam,
