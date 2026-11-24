@@ -153,6 +153,33 @@ class LaporanBarangKasirService
             ->sum(DB::raw('COALESCE(orders.service_charge,0) + COALESCE(orders.take_away_fee,0)'));
     }
 
+    /**
+     * 4.63 (porting dimsum 4.54) — Pendapatan & modal produk 6 bulan terakhir
+     * (berakhir di bulan $sampai), rumus sama dengan produk(): pendapatan =
+     * penjualan − bagian diskon. Dipakai tab Produk Jual di Laporan → Konsumsi.
+     *
+     * @return array{labels:string[],pendapatan:float[],hpp:float[]}
+     */
+    public function trendBulanan(Carbon $sampai, ?int $cabangId): array
+    {
+        $akhir = $sampai->copy()->endOfMonth();
+        $awal = $akhir->copy()->startOfMonth()->subMonths(5);
+
+        $rows = $this->base($awal, $akhir, $cabangId)
+            ->selectRaw("DATE_FORMAT(orders.tanggal_order, '%Y-%m') as bulan, SUM(oi.total_harga) - SUM(" . self::DISKON . ') as pendapatan, SUM(oi.hpp) as hpp')
+            ->groupBy('bulan')->get()->keyBy('bulan');
+
+        $hasil = ['labels' => [], 'pendapatan' => [], 'hpp' => []];
+        for ($t = $awal->copy(); $t->lte($akhir); $t->addMonth()) {
+            $r = $rows->get($t->format('Y-m'));
+            $hasil['labels'][] = mb_substr(LaporanTransaksiKasirService::BULAN[$t->month], 0, 3) . ' ' . $t->year;
+            $hasil['pendapatan'][] = round((float) ($r->pendapatan ?? 0), 2);
+            $hasil['hpp'][] = round((float) ($r->hpp ?? 0), 2);
+        }
+
+        return $hasil;
+    }
+
     /** Kategori yang punya penjualan di periode (untuk dropdown filter). */
     public function daftarKategori(Carbon $dari, Carbon $sampai, ?int $cabangId): Collection
     {

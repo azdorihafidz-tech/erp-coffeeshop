@@ -10,7 +10,7 @@ use App\Models\Kas;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Stock;
-use App\Services\LaporanKonsumsiBahanService;
+use App\Services\LaporanBarangKasirService;
 use App\Services\LaporanLabaRugiService;
 use App\Services\PenjualanService;
 use App\Services\SalesAnalyticsService;
@@ -90,8 +90,10 @@ class OrderHapusBatalkanTest extends TestCase
         $this->assertEquals(40000, $lr['total_hpp'], 'Laba Rugi: HPP');
         $this->assertSame(1, $lr['total_order'], 'Laba Rugi: jumlah order');
 
-        $kb = app(LaporanKonsumsiBahanService::class)->getRingkasan($mulai, $akhir, $id, null);
-        $this->assertEquals(100000, $kb['total_omzet'], 'Konsumsi Bahan: omzet');
+        // Konsumsi Bahan & Produk tab Produk Jual = LaporanBarangKasirService (4.63)
+        $kb = LaporanBarangKasirService::total(app(LaporanBarangKasirService::class)->produk($mulai, $akhir, $id));
+        $this->assertEquals(100000, $kb['pendapatan'], 'Konsumsi Produk: pendapatan');
+        $this->assertEquals(40000, $kb['hpp'], 'Konsumsi Produk: HPP');
 
         $sh = app(SetoranHarianService::class);
         $this->assertSame(1, $sh->countOrder($mulai, $akhir, $id), 'Setoran Harian: jumlah order');

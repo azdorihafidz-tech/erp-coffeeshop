@@ -1193,7 +1193,7 @@
             @endcan
             @can('laporan.konsumsi_bahan.view')
             <a href="{{ route('laporan.konsumsi-bahan.index') }}" class="nav-link {{ request()->routeIs('laporan.konsumsi-bahan.*') ? 'active' : '' }}">
-                <i class="bi bi-basket3"></i><span>Konsumsi Bahan Baku</span>
+                <i class="bi bi-basket3"></i><span>Konsumsi Bahan &amp; Produk</span>
             </a>
             @endcan
             @can('laporan.laba_rugi.view')

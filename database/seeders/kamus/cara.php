@@ -202,7 +202,7 @@ MD,
         'ringkasan' => 'Ada 3 tempat resep: komposisi Produk Jual, Master Bumbu Pusat, Resep Produksi. Bedanya kapan bahan dipotong.',
         'izin' => ['master.produk_jual.view', 'master.resep_bumbu.view', 'produksi.view'],
         'route_names' => [],
-        'terkait' => ['produk-jual', 'master-bumbu-pusat', 'produksi'],
+        'terkait' => ['produk-jual', 'master-bumbu-pusat', 'produksi', 'laporan-bahan-kasir'],
         'kata_kunci' => 'resep komposisi takaran bahan per gelas per porsi hpp modal bumbu sirup racikan',
         'konten' => <<<'MD'
 ## Ada 3 tempat resep
@@ -222,6 +222,10 @@ MD,
 
 ## Wajib
 - Takaran per **1 porsi/1 gelas**. Satuan takaran boleh gram/ml — dikonversi otomatis ke satuan stok bahan (kg/liter/gram).
+
+## Cek hasilnya
+- Komposisi Produk Jual: setelah ada penjualan, buka **Penjualan → Laporan Bahan Baku** → klik **N produk** di bawah nama bahan. Kolom **Per 1 produk** harus sama dengan takaran (dalam satuan stok bahan, mis. 18 g biji = 0,018 kg). Kalau berbeda, periksa satuan takaran di komposisi.
+- Resep Produksi: buka **Stok & Gudang → Laporan Produksi** → tab **Bahan untuk Produksi**. **Per 1 rencana** = takaran resep, **Per 1 hasil nyata** = pemakaian sebenarnya (ikut susut).
 MD,
     ],
 
@@ -319,18 +323,19 @@ MD,
     [
         'slug' => 'cara-melihat-untung', 'judul' => 'Bagaimana melihat untung?', 'kelompok' => 'Cara Melakukan', 'urutan' => 110,
         'letak' => 'Penjualan / Laporan / Keuangan',
-        'ringkasan' => 'Ada 5 laporan yang menampilkan "untung" dengan hitungan berbeda. Ini bedanya dan kapan dipakai.',
+        'ringkasan' => 'Ada 6 laporan yang menampilkan "untung" dengan hitungan berbeda. Ini bedanya dan kapan dipakai.',
         'izin' => ['penjualan.laporan.keuntungan', 'laporan.laba_rugi.view', 'laporan.laba_rugi_formal.view', 'closing.view', 'laporan.view'],
         'route_names' => [],
         'terkait' => ['laporan-transaksi-kasir', 'laporan-laba-rugi', 'laporan-laba-rugi-formal', 'closing', 'laporan-keuangan'],
         'kata_kunci' => 'untung laba keuntungan rugi profit margin laba bersih laba kotor',
         'konten' => <<<'MD'
-## Ada 5 laporan
+## Ada 6 laporan
 
 | Laporan | Untung = | Sudah dikurangi biaya operasional? | Bisa berubah? |
 |---|---|---|---|
 | **Penjualan → Laporan Transaksi/Produk/Kategori** | Pendapatan (setelah diskon) − HPP bahan | ❌ | Ya (berjalan) |
 | **Laporan → Laba Rugi** | Omzet baris order (sebelum diskon order) − HPP bahan | ❌ | Ya |
+| **Laporan → Konsumsi Bahan & Produk** (tab Produk Jual) | Sama dengan Laporan Produk, plus margin & bisa dibandingkan per cabang | ❌ | Ya |
 | **Laporan → Laba Rugi Formal** | Pendapatan − HPP − beban per akun COA (termasuk gaji, sewa, kerugian stok) | ✅ | Ya |
 | **Closing Periode** | Omzet bersih − HPP − beban (tanpa transfer internal) | ✅ | **Tidak** — dibekukan saat dikunci (Final) |
 | Laporan → Keuangan / Keuangan → Laporan Keuangan | Uang masuk − uang keluar usaha (tanpa transfer internal & saldo awal), **berbasis kas** | ✅ (yang sudah dicatat di kas) | Ya — pembelian bahan dihitung saat dibayar, bukan saat dipakai (HPP) |

@@ -285,22 +285,48 @@ MD,
     ],
 
     [
-        'slug' => 'laporan-konsumsi-bahan', 'judul' => 'Laporan → Konsumsi Bahan Baku', 'kelompok' => 'Laporan', 'urutan' => 130,
-        'letak' => 'Laporan → Konsumsi Bahan Baku',
-        'ringkasan' => 'Jumlah dan nilai (HPP FIFO) bahan yang terpakai karena penjualan dalam periode.',
+        'slug' => 'laporan-konsumsi-bahan', 'judul' => 'Laporan → Konsumsi Bahan & Produk', 'kelompok' => 'Laporan', 'urutan' => 130,
+        'letak' => 'Laporan → Konsumsi Bahan & Produk',
+        'ringkasan' => 'Laporan kantor pusat dengan dua tab terpisah: bahan yang terpakai dari penjualan (per bahan, produk pemakai, per cabang) dan produk yang terjual (pendapatan, modal, untung, margin).',
         'izin' => ['laporan.konsumsi_bahan.view'],
         'route_names' => ['laporan.konsumsi-bahan.*'],
-        'terkait' => ['produk-jual', 'laporan-laba-rugi'],
-        'kata_kunci' => 'konsumsi bahan pemakaian bahan bahan terpakai hpp bahan biji kopi susu',
+        'terkait' => ['laporan-bahan-kasir', 'laporan-produk-kasir', 'produk-jual', 'laporan-laba-rugi'],
+        'kata_kunci' => 'konsumsi bahan pemakaian bahan bahan terpakai hpp bahan biji kopi susu produk terjual untung margin per cabang boros takaran bandingkan cabang',
         'konten' => <<<MD
 ## Fungsi
-Melihat bahan apa saja yang habis dipakai untuk penjualan (biji kopi, susu, cup, …) dan berapa nilainya.
+Untuk kantor pusat: melihat **bahan yang terpakai** dan **produk yang terjual** dalam satu periode, per cabang atau semua cabang. Halaman punya **dua tab terpisah** — isinya tidak pernah dicampur dalam satu tabel atau satu file export:
+
+| Tab | Isi |
+|---|---|
+| **Bahan Baku** (dibuka pertama) | Per bahan: jumlah terpakai, nilai modal, % dari total, transaksi. **Rincian**: produk yang memakai + **pemakaian per cabang** (saat Semua Cabang) dengan kolom **Per 1 produk**. Grafik 10 bahan termahal + tren nilai 6 bulan |
+| **Produk Jual** | Per produk: qty, pendapatan, modal (HPP), untung, margin, % modal (varian bisa dibuka). Grafik 10 produk teratas + tren pendapatan & modal 6 bulan |
 
 ## Supaya menu ini muncul & bisa dipakai
-- {$bagian} Ditambah centangan **Lihat Laporan Konsumsi Bahan Baku**; cetak: **Print …**. {$umum}
+- {$bagian} Ditambah centangan **Lihat Laporan Konsumsi Bahan Baku**; tombol Print butuh **Print Laporan Konsumsi Bahan Baku**, Export Excel/PDF butuh **Export Laporan Konsumsi Bahan Baku**. {$umum}
+- Pilihan **Cabang** hanya ada untuk Owner/Admin Pusat (role yang boleh melihat semua cabang). Role cabang selalu melihat cabangnya sendiri — mengubah alamat halaman (cabang_id) tidak membuka cabang lain.
+- Tab Bahan Baku butuh produk yang punya **komposisi**.
+- Termasuk paket modul **Stok & Gudang**.
 
-## Perlu diketahui
-- Hanya pemakaian dari **penjualan** (komposisi produk). Pemakaian Perlengkapan, Penyesuaian Stok, Stok Opname, Produksi, dan Roastery tidak termasuk.
+## Cara menghitung
+- **Tab Bahan Baku** = sumber yang sama dengan Penjualan → Laporan Bahan Baku (bahan yang terpotong saat order dibayar, nilai = harga pokok FIFO; transaksi sebelum laporan ini ada = nilai perkiraan, ditandai).
+- **Tab Produk Jual** = sumber yang sama dengan Penjualan → Laporan Produk: pendapatan = harga × qty dikurangi bagian diskon order; untung = pendapatan − modal (belum dikurangi gaji, sewa, biaya lain). Service charge & take away fee ditampilkan terpisah.
+- **Per 1 produk** = jumlah bahan ÷ produk yang memakainya. Bandingkan antar cabang: yang jauh lebih tinggi untuk produk sama bisa berarti takaran berlebih atau bahan terbuang.
+- Tidak dihitung: order dibatalkan, dihapus, Bill Tersimpan yang belum dibayar, Kirim ke Cabang, penjualan Internal Roastery → outlet (di tab Produk Jual saat Semua Cabang; jumlahnya ditulis di bawah tabel).
+- Bahan untuk Produksi & proses Roastery tidak termasuk (lihat Laporan Produksi / Dashboard Roastery).
+
+## Apa yang terjadi kalau tombol diklik
+| Tombol | Stok | Kas | Laporan |
+|---|---|---|---|
+| Tab Bahan Baku / Produk Jual | — | — | Berganti isi halaman |
+| Terapkan (periode, cabang, jenis/kategori, cari) | — | — | Hanya mengubah tampilan |
+| Judul kolom | — | — | Urut naik/turun |
+| Rincian / N varian | — | — | Membuka rincian |
+| Print / Export Excel / Export PDF | — | — | Mengunduh/mencetak tab yang sedang dibuka |
+
+## Menu yang mirip & bedanya
+- **Penjualan → Laporan Bahan Baku** dan **Penjualan → Laporan Produk** — versi untuk kasir/outlet (ikut cabang di pojok kanan atas, nilai/untung hanya untuk yang berhak). Angkanya sama.
+- **Laporan → Laba Rugi** — untung kotor per produk/kategori/jenis menu/order, tanpa rincian bahan.
+- Dulu laporan ini bernama "Konsumsi Bahan Baku" tetapi menghitung barang di struk (isinya produk, bukan bahan). Sejak 4.63 tab Bahan Baku benar-benar menghitung bahan dari komposisi; angka produk lama ada di tab Produk Jual.
 MD,
     ],
 
