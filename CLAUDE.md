@@ -1559,8 +1559,8 @@ Rekomendasi takaran (belum disetujui, perlu validasi Owner):
 - [ ] Opsional: beri Admin Pusat izin Laporan → Konsumsi Bahan & Produk (bawaan masih Owner saja)
 
 ### 12.27 Penjualan Offline / Online (2026-12-03, lihat 4.64)
-- [x] Saklar cabang, Harga Jual Online, POS Offline|Online, kanal tercatat di order/bill, filter 3 laporan kasir, panduan/tooltip/Kamus, 16 test — commit lokal
-- [ ] Owner: setuju push + deploy (1 migration → Update from Remote → Deploy → **Update Database**) di demo → go-live → WONGKO PI
+- [x] Saklar cabang, Harga Jual Online, POS Offline|Online, kanal tercatat di order/bill, filter 3 laporan kasir, panduan/tooltip/Kamus, 16 test — push ke origin/main 2026-12-07 (`82afb09`)
+- [ ] Owner: deploy (1 migration → Update from Remote → Deploy → **Update Database**) di demo → go-live → WONGKO PI
 - [ ] NANTI, saat mulai dipakai (keputusan Owner 2026-12-07: **belum dipakai sekarang, saklar dibiarkan mati** di semua instalasi): nyalakan saklar di cabang yang jualan online, isi Harga Jual Online di produk yang harganya beda
 - [ ] Nanti (di-skip Owner): online otomatis takeaway/tanpa fee, metode bayar aplikasi + komisi, harga per aplikasi, harga online per cabang/varian, label ONLINE di struk/label cup, kanal di laporan lain
 
