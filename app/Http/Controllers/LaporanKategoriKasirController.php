@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\LaporanBarangKasirService;
 use App\Support\CabangLaporan;
+use App\Support\FilterKanalLaporan;
 use App\Support\PeriodeLaporan;
 use Illuminate\Http\Request;
 
@@ -22,6 +23,10 @@ class LaporanKategoriKasirController extends Controller
         $cabangId = CabangLaporan::id();
         $lihatUntung = auth()->user()->can(LaporanTransaksiKasirController::IZIN_KEUNTUNGAN);
         $periode = PeriodeLaporan::baca($request, $cabangId);
+        // 4.64 — filter Semua / Offline / Online; ikut dibawa di semua tautan lewat $periode['params']
+        $kanal = FilterKanalLaporan::baca($request, $cabangId);
+        $svc->filterKanal($kanal['kanal']);
+        $periode['params'] += $kanal['params'];
 
         $urutBoleh = $lihatUntung ? ['qty', 'pendapatan', 'keuntungan', 'nama'] : ['qty', 'pendapatan', 'nama'];
         $urut = in_array($request->urut, $urutBoleh, true) ? $request->urut : 'pendapatan';
@@ -35,14 +40,16 @@ class LaporanKategoriKasirController extends Controller
         }
 
         $cabangNama = $cabangId ? (\App\Models\Cabang::find($cabangId)?->nama_cabang ?? '-') : 'Semua Cabang';
-        $internal = app(\App\Services\LaporanTransaksiKasirService::class)->internalTidakDihitung($cabangId, $periode['dari'], $periode['sampai']);
+        $internal = app(\App\Services\LaporanTransaksiKasirService::class)->filterKanal($kanal['kanal'])
+            ->internalTidakDihitung($cabangId, $periode['dari'], $periode['sampai']);
 
         if (in_array($request->export, ['excel', 'pdf'], true)) {
             return LaporanProdukKasirController::export($request->export, 'kategori', 'Laporan Penjualan Kategori',
-                ['Periode' => $periode['label'], 'Cabang' => $cabangNama], $baris, $total, $biayaTambahan, $lihatUntung, $internal);
+                ['Periode' => $periode['label'], 'Cabang' => $cabangNama] + ($kanal['label'] ? ['Penjualan' => $kanal['label']] : []),
+                $baris, $total, $biayaTambahan, $lihatUntung, $internal);
         }
 
-        return view('penjualan.laporan.kategori', compact('periode', 'baris', 'total', 'biayaTambahan', 'lihatUntung', 'urut', 'cabangNama', 'internal')
+        return view('penjualan.laporan.kategori', compact('periode', 'baris', 'total', 'biayaTambahan', 'lihatUntung', 'urut', 'cabangNama', 'internal', 'kanal')
             + ['semuaCabang' => $cabangId === null, 'bolehLihatProduk' => auth()->user()->can('penjualan.laporan_produk.view')]);
     }
 }

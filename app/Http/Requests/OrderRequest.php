@@ -25,6 +25,7 @@ class OrderRequest extends FormRequest
             // Roastery V2 Minggu 6-7 — multi-kanal (khusus cabang tipe roastery, default 'retail' di outlet biasa)
             'customer_type'      => 'nullable|in:retail,wholesale,internal',
             'outlet_tujuan_id'   => 'nullable|required_if:customer_type,internal|exists:cabangs,id',
+            'kanal_penjualan'    => 'nullable|in:offline,online', // 4.64 — Online hanya kalau saklar cabang ON (dicek PenjualanService)
             'tanggal_expired_frozen' => 'nullable|date',
             // Split Payment — sumber kebenaran, WAJIB minimal 1 baris.
             'payments'              => 'required|array|min:1',

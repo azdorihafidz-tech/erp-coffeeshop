@@ -11,11 +11,11 @@ return [
     [
         'slug' => 'cabang', 'judul' => 'Cabang & Gudang', 'kelompok' => 'Pengaturan', 'urutan' => 10,
         'letak' => 'Pengaturan → Cabang & Gudang',
-        'ringkasan' => 'Daftar lokasi usaha (cabang/outlet, Gudang Pusat, Roastery, Head Office) beserta pengaturan per lokasi: POS, struk, antrian, Kitchen Display, Label Cup, absensi, shift, Jenis Pembeli.',
+        'ringkasan' => 'Daftar lokasi usaha (cabang/outlet, Gudang Pusat, Roastery, Head Office) beserta pengaturan per lokasi: POS, struk, antrian, Kitchen Display, Label Cup, absensi, shift, Jenis Pembeli, Penjualan Online.',
         'izin' => ['cabang.view'],
         'route_names' => ['cabang.index', 'cabang.create', 'cabang.edit', 'cabang.show', 'cabang.toggle-aktif', 'cabang.assign-user'],
         'terkait' => ['pos', 'kiriman-cabang', 'scan-absensi', 'display-tv', 'kitchen-display', 'kas-transaksi', 'manajemen-user', 'cara-produk-di-banyak-cabang'],
-        'kata_kunci' => 'cabang gudang outlet roastery head office lokasi tambah cabang pengaturan cabang config pos struk antrian label cup kitchen display gps radius absen jam masuk shift jenis pembeli kirim ke cabang wholesale service charge take away fee frozen',
+        'kata_kunci' => 'cabang gudang outlet roastery head office lokasi tambah cabang pengaturan cabang config pos struk antrian label cup kitchen display gps radius absen jam masuk shift jenis pembeli kirim ke cabang wholesale service charge take away fee frozen penjualan online offline harga online',
         'konten' => <<<'MD'
 ## Fungsi
 Mendaftarkan lokasi usaha. Banyak fitur di menu lain **hanya muncul kalau diaktifkan di sini**.
@@ -44,6 +44,7 @@ Mendaftarkan lokasi usaha. Banyak fitur di menu lain **hanya muncul kalau diakti
 | **Config POS**: Dine-in / Takeaway / Frozen, input nomor meja, take away fee, service charge | Pilihan tipe & total POS |
 | **Aktifkan pesan lewat QR di meja** (bawaan mati) | Pelanggan bisa memesan dari HP lewat QR meja; mati = QR menampilkan "belum aktif" |
 | **Jenis Pembeli di POS** (hanya Gudang Pusat & Roastery, bawaan mati) | Pilihan Retail / Wholesale / Kirim ke Cabang di POS lokasi itu |
+| **Penjualan Online** (bawaan mati) | Pilihan **Offline / Online** di POS cabang itu (harga mengikuti Harga Jual Online), kolom Harga Jual Online di Produk Jual, filter Offline/Online di Laporan Transaksi/Produk/Kategori. Mati lagi = pilihan hilang, catatan transaksi Online lama tetap |
 | Kepala cabang, user di cabang ini | Siapa yang bisa memilih cabang ini di pojok kanan atas; penerima pengingat Stok Opname |
 
 Menu **Roastery** mencatat semua transaksinya di cabang bertipe **Roastery** (yang sedang dipilih di pojok kanan atas, atau Roastery pertama).

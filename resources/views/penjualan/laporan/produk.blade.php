@@ -30,7 +30,8 @@
     </div>
 </div>
 
-@include('penjualan.laporan._periode', ['route' => $route, 'periode' => $periode, 'simpan' => ['kategori' => $kategori, 'cari' => $cari, 'urut' => $urut]])
+@include('penjualan.laporan._periode', ['route' => $route, 'periode' => $periode, 'simpan' => ['kategori' => $kategori, 'cari' => $cari, 'urut' => $urut, 'kanal' => $kanal['kanal']]])
+@include('penjualan.laporan._kanal', ['kanal' => $kanal])
 
 {{-- Filter kategori + cari --}}
 <form method="GET" action="{{ route($route) }}" class="row g-2 align-items-end mb-3" id="formFilterProduk">

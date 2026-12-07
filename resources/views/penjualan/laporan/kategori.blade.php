@@ -31,7 +31,8 @@
     </div>
 </div>
 
-@include('penjualan.laporan._periode', ['route' => $route, 'periode' => $periode, 'simpan' => ['urut' => $urut]])
+@include('penjualan.laporan._periode', ['route' => $route, 'periode' => $periode, 'simpan' => ['urut' => $urut, 'kanal' => $kanal['kanal']]])
+@include('penjualan.laporan._kanal', ['kanal' => $kanal])
 
 <h5 class="fw-bold mb-3">{{ $periode['label'] }}</h5>
 

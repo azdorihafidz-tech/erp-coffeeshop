@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Exports\LaporanBarangKasirExport;
 use App\Services\LaporanBarangKasirService;
 use App\Support\CabangLaporan;
+use App\Support\FilterKanalLaporan;
 use App\Support\PeriodeLaporan;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -28,8 +29,12 @@ class LaporanProdukKasirController extends Controller
         $cabangId = CabangLaporan::id();
         $lihatUntung = auth()->user()->can(LaporanTransaksiKasirController::IZIN_KEUNTUNGAN);
         $periode = PeriodeLaporan::baca($request, $cabangId);
+        // 4.64 — filter Semua / Offline / Online; ikut dibawa di semua tautan lewat $periode['params']
+        $kanal = FilterKanalLaporan::baca($request, $cabangId);
+        $svc->filterKanal($kanal['kanal']);
+        $periode['params'] += $kanal['params'];
 
-        $kategori = $request->filled('kategori') ? (int) $request->kategori : null;
+        $kategori =$request->filled('kategori') ? (int) $request->kategori : null;
         $cari = trim((string) $request->cari) ?: null;
         $urutBoleh = $lihatUntung ? ['qty', 'pendapatan', 'keuntungan', 'nama'] : ['qty', 'pendapatan', 'nama'];
         $urut = in_array($request->urut, $urutBoleh, true) ? $request->urut : 'qty';
@@ -53,10 +58,12 @@ class LaporanProdukKasirController extends Controller
             default => null,
         };
         $cabangNama = $cabangId ? (\App\Models\Cabang::find($cabangId)?->nama_cabang ?? '-') : 'Semua Cabang';
-        $internal = app(\App\Services\LaporanTransaksiKasirService::class)->internalTidakDihitung($cabangId, $periode['dari'], $periode['sampai']);
+        $internal = app(\App\Services\LaporanTransaksiKasirService::class)->filterKanal($kanal['kanal'])
+            ->internalTidakDihitung($cabangId, $periode['dari'], $periode['sampai']);
 
         if (in_array($request->export, ['excel', 'pdf'], true)) {
             $info = ['Periode' => $periode['label'], 'Cabang' => $cabangNama]
+                + ($kanal['label'] ? ['Penjualan' => $kanal['label']] : [])
                 + ($namaKategori ? ['Kategori' => $namaKategori] : [])
                 + ($cari ? ['Pencarian' => $cari] : []);
 
@@ -65,7 +72,7 @@ class LaporanProdukKasirController extends Controller
 
         return view('penjualan.laporan.produk', compact(
             'periode', 'baris', 'total', 'biayaTambahan', 'adaFilter', 'lihatUntung', 'urut', 'kategori', 'cari',
-            'daftarKategori', 'namaKategori', 'cabangNama', 'internal'
+            'daftarKategori', 'namaKategori', 'cabangNama', 'internal', 'kanal'
         ) + ['semuaCabang' => $cabangId === null]);
     }
 

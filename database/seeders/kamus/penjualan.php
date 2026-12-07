@@ -15,7 +15,7 @@ return [
         'izin' => ['order.create'],
         'route_names' => ['penjualan.pos'],
         'terkait' => ['riwayat-order', 'produk-jual', 'bahan-baku', 'cabang', 'kas-transaksi', 'setoran-kasir', 'layout-meja', 'label-cup', 'cara-produk-tidak-muncul-di-pos'],
-        'kata_kunci' => 'kasir jualan jual transaksi bayar struk order pesanan checkout tunai qris transfer split bill simpan bill bill tersimpan uang pas kembalian diskon laci printer meja dine in takeaway frozen label cup tablet hp',
+        'kata_kunci' => 'kasir jualan jual transaksi bayar struk order pesanan checkout tunai qris transfer split bill simpan bill bill tersimpan uang pas kembalian diskon laci printer meja dine in takeaway frozen label cup tablet hp online offline gofood grabfood shopeefood harga online',
         'konten' => <<<'MD'
 ## Fungsi
 Tempat kasir mencatat penjualan ke pelanggan. Begitu **PROSES ORDER** diklik, stok bahan di cabang ini terpotong dan uang masuk ke kas cabang.
@@ -42,6 +42,7 @@ Diatur di **Pengaturan → Cabang & Gudang → Edit**:
 | Sistem Antrian Produksi | Order Dine-in/Takeaway dapat nomor antrian (Frozen tidak) |
 | Label Cup | Label gelas untuk kategori yang dipilih + kolom catatan per item |
 | **Jenis Pembeli di POS** (hanya Gudang Pusat & Roastery) | Muncul pilihan Retail / Wholesale / **Kirim ke Cabang** |
+| **Penjualan Online** (bawaan mati) | Muncul tombol **Offline / Online** di kanan tipe transaksi. Online = harga **Harga Jual Online** produk (kosong = Harga Jual); varian berharga sendiri tetap harga variannya |
 
 ### Centangan izin tambahan (Role & Hak Akses)
 | Centangan | Tanpa centangan ini |
@@ -53,7 +54,7 @@ Diatur di **Pengaturan → Cabang & Gudang → Edit**:
 | Cetak Label Cup | Tidak bisa mencetak label |
 
 ## Alur
-Klik produk (pilih varian kalau ada) → atur jumlah/diskon → pilih tipe transaksi (+ meja untuk Dine-in) → pilih pelanggan (boleh kosong) → pilih metode bayar (boleh dibagi/split, bukti foto opsional) → **PROSES ORDER** → struk tampil (di aplikasi Kasir POS Android: struk & label tercetak otomatis ke printer Bluetooth).
+Klik produk (pilih varian kalau ada) → atur jumlah/diskon → pilih tipe transaksi (+ meja untuk Dine-in) → (kalau Penjualan Online dinyalakan) pilih **Offline / Online** — harga di daftar produk & Item Order langsung berganti, pilihan tetap sampai diganti → pilih pelanggan (boleh kosong) → pilih metode bayar (boleh dibagi/split, bukti foto opsional) → **PROSES ORDER** → struk tampil (di aplikasi Kasir POS Android: struk & label tercetak otomatis ke printer Bluetooth).
 
 Klik produk + varian yang sama dua kali → jumlahnya bertambah di baris yang sama (kecuali baris itu sudah diberi catatan). Layar menyesuaikan PC, tablet (mode Tablet: panel bayar menempel), dan HP (bilah total di bawah).
 
@@ -77,6 +78,8 @@ Kalau stok bahan kurang, order **ditolak** dan pesan menyebut bahan yang kurang.
 - Jangan mengunci (Closing Periode Final) hari ini sebelum toko tutup — transaksi baru di hari itu akan ditolak.
 - Jangan memakai Save Bill sebagai catatan utang lama — bill Pending tidak masuk laporan dan stoknya belum terpotong.
 - Jangan memberi potongan dengan mengubah kolom Harga — pakai kolom **Diskon** supaya tercatat sebagai diskon.
+- Jangan lupa mengembalikan pilihan ke **Offline** setelah memproses pesanan online — pilihan Online tetap sampai diganti, pembeli di toko akan terkena harga online.
+- Bill meja Online hanya bisa ditambah pesanan Online (dan Offline dengan Offline). **Kirim ke Cabang** selalu Offline.
 
 ## Menu yang mirip & bedanya
 - **Riwayat Order** — melihat, membatalkan, dan mencetak ulang order yang sudah dibuat. POS hanya untuk membuat order baru.
@@ -170,7 +173,7 @@ MD,
         'izin' => ['penjualan.laporan_transaksi.view'],
         'route_names' => ['penjualan.laporan.transaksi'],
         'terkait' => ['laporan-produk-kasir', 'laporan-kategori-kasir', 'laporan-penjualan', 'riwayat-order'],
-        'kata_kunci' => 'laporan transaksi omzet pendapatan harian bulanan tahunan grafik jam penjualan hari ini untung keuntungan kasir',
+        'kata_kunci' => 'laporan transaksi omzet pendapatan harian bulanan tahunan grafik jam penjualan hari ini untung keuntungan kasir online offline',
         'konten' => <<<'MD'
 ## Fungsi
 Melihat pendapatan dan jumlah transaksi secara bertingkat: **Selama ini → Tahun → Bulan → Hari → daftar transaksi → struk**. Bisa juga memilih rentang tanggal sendiri.
@@ -184,6 +187,10 @@ Melihat pendapatan dan jumlah transaksi secara bertingkat: **Selama ini → Tahu
 - **Pendapatan** = total bayar order (setelah diskon, termasuk service charge & take away fee).
 - **Keuntungan** = pendapatan − modal (HPP) barang yang terjual.
 - Yang **tidak dihitung**: bill Pending, order Dibatalkan, order yang dihapus, kiriman ke cabang yang belum diterima. Di "Semua Cabang", penjualan internal Gudang/Roastery → cabang tidak dihitung (supaya tidak dobel; nilainya ditulis di bawah tabel).
+
+## Filter Offline / Online
+Kalau ada cabang yang menyalakan **Penjualan Online** (Cabang → Edit → Config POS; untuk satu cabang: saklar cabang itu), di bawah pilihan periode muncul **Semua / Offline / Online**. Isinya = transaksi yang dicatat kasir dengan pilihan itu di POS; transaksi sebelum fitur dinyalakan = Offline. Filter ikut terbawa ke tautan lain di laporan ini dan ke Export Excel/PDF. Saklar mati = filter hilang dan laporan menampilkan semua.
+Di daftar transaksi per hari, transaksi Online diberi tanda **Online**.
 
 ## Hasil
 Hanya menampilkan data — tidak mengubah stok, kas, atau order. Bisa diekspor ke Excel/PDF.
@@ -201,7 +208,7 @@ MD,
         'izin' => ['penjualan.laporan_produk.view'],
         'route_names' => ['penjualan.laporan.produk'],
         'terkait' => ['laporan-transaksi-kasir', 'laporan-kategori-kasir', 'produk-jual'],
-        'kata_kunci' => 'laporan produk terlaris best seller produk laku penjualan per produk varian qty terjual',
+        'kata_kunci' => 'laporan produk terlaris best seller produk laku penjualan per produk varian qty terjual online offline',
         'konten' => <<<'MD'
 ## Fungsi
 Melihat produk mana yang paling banyak terjual dan menghasilkan berapa, per periode (Hari ini / Bulan ini / Tahun ini / Selama ini / rentang tanggal).
@@ -216,6 +223,10 @@ Melihat produk mana yang paling banyak terjual dan menghasilkan berapa, per peri
 - Service charge & take away fee ditampilkan di baris "Biaya Tambahan" sendiri.
 - Produk yang sama di beberapa cabang dijumlah jadi satu (produk berlaku untuk semua cabang).
 - Varian dirinci kalau produk itu terjual dalam lebih dari 1 varian.
+
+## Filter Offline / Online
+Kalau ada cabang yang menyalakan **Penjualan Online** (Cabang → Edit → Config POS; untuk satu cabang: saklar cabang itu), di bawah pilihan periode muncul **Semua / Offline / Online**. Isinya = transaksi yang dicatat kasir dengan pilihan itu di POS; transaksi sebelum fitur dinyalakan = Offline. Filter ikut terbawa ke tautan lain di laporan ini dan ke Export Excel/PDF. Saklar mati = filter hilang dan laporan menampilkan semua.
+Angkanya tetap cocok dengan Laporan Transaksi & Kategori pada filter yang sama.
 
 ## Hasil
 Hanya menampilkan data. Bisa diekspor ke Excel/PDF.
@@ -235,7 +246,7 @@ MD,
         'izin' => ['penjualan.laporan_kategori.view'],
         'route_names' => ['penjualan.laporan.kategori'],
         'terkait' => ['laporan-produk-kasir', 'laporan-transaksi-kasir'],
-        'kata_kunci' => 'laporan kategori penjualan per kategori kopi manual brew non kopi makanan snack',
+        'kata_kunci' => 'laporan kategori penjualan per kategori kopi manual brew non kopi makanan snack online offline',
         'konten' => <<<'MD'
 ## Fungsi
 Melihat kategori produk mana yang paling besar pendapatannya (mis. Kopi vs Makanan).
@@ -245,6 +256,9 @@ Melihat kategori produk mana yang paling besar pendapatannya (mis. Kopi vs Makan
 
 ## Cara menghitung
 Sama persis dengan Laporan Produk, lalu dijumlah per kategori — jadi angkanya selalu cocok dengan Laporan Produk. Produk tanpa kategori masuk "Tanpa kategori".
+
+## Filter Offline / Online
+Kalau ada cabang yang menyalakan **Penjualan Online** (Cabang → Edit → Config POS; untuk satu cabang: saklar cabang itu), di bawah pilihan periode muncul **Semua / Offline / Online**. Isinya = transaksi yang dicatat kasir dengan pilihan itu di POS; transaksi sebelum fitur dinyalakan = Offline. Filter ikut terbawa ke tautan lain di laporan ini dan ke Export Excel/PDF. Saklar mati = filter hilang dan laporan menampilkan semua.
 
 ⚠️ Kategori diambil dari kategori produk jual. Kalau produk jual diberi kategori "Bahan Baku"/"Kemasan", kategori itu ikut muncul di sini — perbaiki kategorinya di Produk Jual.
 

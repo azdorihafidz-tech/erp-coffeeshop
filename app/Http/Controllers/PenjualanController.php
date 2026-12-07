@@ -83,6 +83,7 @@ class PenjualanController extends Controller
                 $item->stok_cabang = (float) $item->stokDiLokasi($cabangId);
                 $item->bisa_dijual = $item->bisaDijualDiCabang($cabangId);
                 $item->harga_jual  = $item->hargaEfektifDiCabang($cabangId);
+                $item->harga_online = $item->hargaOnline() ?? (float) $item->harga_jual; // 4.64
                 return $item;
             })
             ->values();
@@ -99,6 +100,7 @@ class PenjualanController extends Controller
             ->map(function ($item) use ($cabangId) {
                 $item->stok_cabang = (float) $item->stokDiLokasi($cabangId);
                 $item->bisa_dijual = $item->bisaDijualDiCabang($cabangId);
+                $item->harga_online = $item->hargaOnline() ?? (float) $item->harga_jual; // 4.64
                 return $item;
             });
 
@@ -333,6 +335,7 @@ class PenjualanController extends Controller
             'tipe_transaksi'     => 'required|in:dine_in,takeaway,frozen',
             'meja_id'            => 'required_if:tipe_transaksi,dine_in|nullable|exists:mejas,id',
             'nomor_meja'         => 'nullable|string|max:20',
+            'kanal_penjualan'    => 'nullable|in:offline,online', // 4.64
             'tanggal_expired_frozen' => 'nullable|date',
             'diskon'             => 'nullable|numeric|min:0',
             'catatan'            => 'nullable|string',
@@ -351,12 +354,23 @@ class PenjualanController extends Controller
             if ($data['tipe_transaksi'] === 'dine_in' && ! empty($data['meja_id'])) {
                 $mejaId = (int) $data['meja_id'];
 
+                // 4.64 — Offline / Online: Online hanya kalau saklar cabang ON; satu bill satu pilihan
+                $kanal = \App\Enums\KanalPenjualan::dari($data['kanal_penjualan'] ?? null)->value;
+                if ($kanal === 'online' && ! Cabang::find($cabangId)?->penjualanOnlineAktif()) {
+                    throw new \Exception('Penjualan Online belum dinyalakan untuk cabang ini. Nyalakan di Cabang → Edit → Config POS → Penjualan Online.');
+                }
+
                 $bill = \App\Models\Bill::where('meja_id', $mejaId)
                     ->whereIn('status', ['open', 'waiting_payment'])
                     ->first();
 
+                if ($bill && $bill->kanalPenjualan() !== $kanal) {
+                    $labelBill = \App\Enums\KanalPenjualan::dari($bill->kanalPenjualan())->label();
+                    throw new \Exception("Meja ini sudah punya bill {$labelBill}. Pilih {$labelBill} untuk menambah pesanan ke bill itu, atau pakai meja lain.");
+                }
+
                 if (! $bill) {
-                    $bill = $this->billService->tandaiMejaTerisi($mejaId, $authUser->id);
+                    $bill = $this->billService->tandaiMejaTerisi($mejaId, $authUser->id, $kanal);
                 }
 
                 // Sprint Label Cup — catat batas urutan item lama, supaya label
@@ -369,7 +383,7 @@ class PenjualanController extends Controller
                     // 4.52 — tanpa izin "Ubah Harga Jual di POS" harga dari form diabaikan → harga resmi produk/varian
                     $harga = (float) $row['harga_satuan'];
                     if (! $bolehUbahHarga && ($master = Item::find((int) $row['item_id']))) {
-                        $harga = $this->penjualanService->hargaResmi($master, ! empty($row['item_variant_id']) ? ItemVariant::find((int) $row['item_variant_id']) : null, (int) $cabangId);
+                        $harga = $this->penjualanService->hargaResmi($master, ! empty($row['item_variant_id']) ? ItemVariant::find((int) $row['item_variant_id']) : null, (int) $cabangId, $bill->kanalPenjualan());
                     }
 
                     $bill = $this->billService->addItemManual(

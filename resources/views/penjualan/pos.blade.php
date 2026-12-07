@@ -249,13 +249,29 @@ body.pos-tablet-mode .pos-bayar-kaki { padding: 0 10px 7px; }
                 <div class="card-header">Tipe Transaksi <x-tooltip key="pos.tipe_transaksi" /></div>
                 <div class="card-body">
                     <input type="hidden" name="tipe_transaksi" id="tipeTransaksiInput" value="">
-                    <div class="d-flex flex-wrap gap-2 mb-2" id="tabTipeTransaksi">
+                    <div class="d-flex flex-wrap gap-2 mb-2 align-items-center" id="tabTipeTransaksi">
                         @foreach($tipeTransaksiAktif as $tipe)
                             <button type="button" class="btn btn-outline-dark btn-sm btn-tipe-transaksi"
                                 data-tipe="{{ $tipe->value }}" onclick="pilihTipeTransaksi('{{ $tipe->value }}')">
                                 {{ $tipe->label() }}
                             </button>
                         @endforeach
+                        {{-- 4.64 — Offline / Online (harga online). Sebaris dengan tipe transaksi supaya
+                             daftar produk tidak turun. Hanya kalau saklar Penjualan Online cabang ini ON. --}}
+                        @if($cabangAktif?->penjualanOnlineAktif())
+                        <div class="ms-auto d-flex align-items-center gap-1" id="wrapKanalPenjualan">
+                            <input type="hidden" name="kanal_penjualan" id="kanalPenjualanInput" value="offline">
+                            <div class="btn-group btn-group-sm" role="group" aria-label="Penjualan Offline atau Online">
+                                <button type="button" class="btn btn-outline-primary btn-kanal active" data-kanal="offline" onclick="pilihKanal('offline')">
+                                    <i class="bi bi-shop me-1"></i>Offline
+                                </button>
+                                <button type="button" class="btn btn-outline-primary btn-kanal" data-kanal="online" onclick="pilihKanal('online')">
+                                    <i class="bi bi-phone me-1"></i>Online
+                                </button>
+                            </div>
+                            <x-tooltip key="pos.kanal_penjualan" />
+                        </div>
+                        @endif
                     </div>
                     @if($tipeTransaksiAktif->isEmpty())
                         <div class="alert alert-warning py-2 small mb-2">Tidak ada tipe transaksi aktif untuk outlet ini — aktifkan di menu Edit Cabang.</div>
@@ -364,7 +380,7 @@ body.pos-tablet-mode .pos-bayar-kaki { padding: 0 10px 7px; }
                                 </div>
                                 <div class="body">
                                     <div class="nama">{{ $item->nama_item }}</div>
-                                    <div class="harga">Rp {{ number_format($item->harga_jual, 0, ',', '.') }}</div>
+                                    <div class="harga" data-harga-offline="{{ (float) $item->harga_jual }}" data-harga-online="{{ (float) $item->harga_online }}">Rp {{ number_format($item->harga_jual, 0, ',', '.') }}</div>
                                     @if(!$item->bisa_dijual)
                                         <span class="badge bg-danger mt-1">Stok Habis</span>
                                     @elseif($item->punya_varian)
@@ -387,7 +403,7 @@ body.pos-tablet-mode .pos-bayar-kaki { padding: 0 10px 7px; }
                                  onclick="{{ $item->bisa_dijual ? 'klikItemTambahanGrid('.$item->id.')' : '' }}">
                                 <div style="font-size:1.4rem">➕</div>
                                 <div class="small fw-semibold">{{ $item->nama_item }}</div>
-                                <div class="small text-muted">Rp {{ number_format($item->harga_jual, 0, ',', '.') }}</div>
+                                <div class="small text-muted" data-harga-offline="{{ (float) $item->harga_jual }}" data-harga-online="{{ (float) $item->harga_online }}">Rp {{ number_format($item->harga_jual, 0, ',', '.') }}</div>
                                 @if(!$item->bisa_dijual)<span class="badge bg-danger">Habis</span>@endif
                             </div>
                         @endforeach
@@ -706,6 +722,7 @@ body.pos-tablet-mode .pos-bayar-kaki { padding: 0 10px 7px; }
                 <div>
                     <strong>{{ $bill->nomor_bill }}</strong>
                     <span class="badge bg-success ms-1">Dine-in</span>
+                    @if($bill->kanalPenjualan() === 'online')<span class="badge bg-primary ms-1">Online</span>@endif
                     <div class="small text-muted">Meja {{ $bill->meja->nama_meja }} — {{ $bill->items->count() }} item</div>
                 </div>
                 <div class="text-end">
@@ -734,6 +751,7 @@ body.pos-tablet-mode .pos-bayar-kaki { padding: 0 10px 7px; }
             <div class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div>
                     <strong>{{ $bill->nomor_order }}</strong>
+                    @if($bill->isOnline())<span class="badge bg-primary ms-1">Online</span>@endif
                     <div class="small text-muted">{{ $bill->tipe_transaksi?->label() }}@if($bill->nomor_meja) — Meja {{ $bill->nomor_meja }}@endif</div>
                 </div>
                 <div class="text-end">
@@ -909,6 +927,7 @@ $produkJadiJson = $semuaItemDropdown->map(fn($i) => [
     'kode_item'      => $i->kode_item,
     'satuan'         => $i->satuan,
     'harga_jual'     => $i->harga_jual ?? 0,
+    'harga_online'   => (float) ($i->harga_online ?? $i->harga_jual ?? 0), // 4.64
     'stok_cabang'    => $i->stok_cabang,
     'item_category_id' => $i->item_category_id,
     'punya_varian'   => (bool) $i->punya_varian,
@@ -916,6 +935,7 @@ $produkJadiJson = $semuaItemDropdown->map(fn($i) => [
     'variants'       => $i->punya_varian ? $i->variants->map(fn($v) => [
         'id' => $v->id,
         'harga_efektif' => (float) $v->harga_efektif,
+        'harga_online' => $v->hargaUntukKanal('online'), // 4.64
         'label' => $v->label,
         'attribute_value_ids' => $v->attributeValues->pluck('id'),
     ]) : [],
@@ -932,14 +952,64 @@ window.POS_NOMOR_MEJA_AKTIF = {{ $cabangAktif?->nomor_meja_aktif ? 'true' : 'fal
 window.POS_BOLEH_UBAH_HARGA = {{ \App\Services\PenjualanService::bolehUbahHarga() ? 'true' : 'false' }};
 window.POS_SERVICE_CHARGE_PERSEN = {{ (float) ($cabangAktif?->service_charge_persen ?? 0) }};
 window.POS_TAKE_AWAY_FEE = {{ (float) ($cabangAktif?->take_away_fee ?? 0) }};
+// 4.64 — Offline / Online. Hanya berubah kalau tombol Offline|Online tampil (saklar cabang ON).
+window.POS_KANAL = 'offline';
 
 let itemIdx = 0;
+
+// 4.64 — harga produk / varian untuk Offline atau Online (server menghitung dengan aturan yang sama)
+function hargaKanalDari(p, kanal) {
+    return parseFloat(kanal === 'online' ? p.harga_online : p.harga_jual) || 0;
+}
+function hargaVarianDari(v, kanal) {
+    return parseFloat(kanal === 'online' ? v.harga_online : v.harga_efektif) || 0;
+}
+
+function pilihKanal(kanal) {
+    kanal = kanal === 'online' ? 'online' : 'offline';
+    const lama = window.POS_KANAL;
+    window.POS_KANAL = kanal;
+    const input = document.getElementById('kanalPenjualanInput');
+    if (input) input.value = kanal;
+    document.querySelectorAll('.btn-kanal').forEach(b => b.classList.toggle('active', b.dataset.kanal === kanal));
+
+    // Harga di daftar produk & item tambahan
+    document.querySelectorAll('[data-harga-online]').forEach(el => {
+        const h = parseFloat(kanal === 'online' ? el.dataset.hargaOnline : el.dataset.hargaOffline) || 0;
+        el.textContent = 'Rp ' + h.toLocaleString('id-ID');
+    });
+    if (lama === kanal) return;
+
+    // Item Order: harga ikut berganti. Harga yang diubah manual (akun berizin Ubah Harga)
+    // dibiarkan — hanya baris yang masih memakai harga resmi pilihan lama yang diganti.
+    document.querySelectorAll('#itemContainer .pos-item-row').forEach(row => {
+        const idx = row.dataset.idx;
+        const sel = row.querySelector(`select[name="items[${idx}][item_id]"]`);
+        if (!sel) return;
+        sel.querySelectorAll('option').forEach(opt => {
+            const p = produkJadi.find(x => String(x.id) === opt.value);
+            if (p) opt.dataset.harga = hargaKanalDari(p, kanal);
+        });
+        const p = produkJadi.find(x => String(x.id) === String(sel.value));
+        const hargaInput = row.querySelector('.harga-input');
+        if (!p || !hargaInput) return;
+        const vInput = row.querySelector(`input[name="items[${idx}][item_variant_id]"]`);
+        const v = vInput ? (p.variants || []).find(x => String(x.id) === String(vInput.value)) : null;
+        const hargaLama = v ? hargaVarianDari(v, lama) : hargaKanalDari(p, lama);
+        const hargaBaru = v ? hargaVarianDari(v, kanal) : hargaKanalDari(p, kanal);
+        if ((parseFloat(hargaInput.value) || 0) === hargaLama) {
+            hargaInput.value = hargaBaru;
+            hitungSubtotal(idx);
+        }
+    });
+    hitungTotal();
+}
 
 function tambahProduk() {
     showEmptyMsg(false);
     const idx = itemIdx++;
     const opts = produkJadi.map(p =>
-        `<option value="${p.id}" data-harga="${p.harga_jual}" data-satuan="${p.satuan}" data-stok="${p.stok_cabang}">
+        `<option value="${p.id}" data-harga="${hargaKanalDari(p, window.POS_KANAL)}" data-satuan="${p.satuan}" data-stok="${p.stok_cabang}">
             ${p.nama_item} (${p.kode_item}) - Stok: ${p.stok_cabang}
         </option>`
     ).join('');
@@ -1011,6 +1081,9 @@ function pilihTipeTransaksi(tipe) {
     selCustType.addEventListener('change', function () {
         const kirim = this.value === 'internal';
         wrapOutlet.classList.toggle('d-none', !kirim);
+        // 4.64 — Kirim ke Cabang selalu Offline
+        if (kirim && document.getElementById('kanalPenjualanInput')) pilihKanal('offline');
+        document.getElementById('wrapKanalPenjualan')?.classList.toggle('d-none', kirim);
         if (!kirim) document.getElementById('selectOutletTujuan').value = '';
         // Kirim ke Cabang: tanpa pembayaran & tanpa Save Bill (uang pindah saat cabang menekan Terima)
         document.getElementById('wrapPembayaran')?.classList.toggle('d-none', kirim);
@@ -1117,7 +1190,7 @@ function tambahkanItemKeForm(item, variant, gabung = true) {
 
     if (variant) {
         const hargaInput = row.querySelector('.harga-input');
-        if (hargaInput) hargaInput.value = variant.harga_efektif;
+        if (hargaInput) hargaInput.value = hargaVarianDari(variant, window.POS_KANAL);
         const namaEl = document.getElementById(`namaItem_${idx}`);
         if (namaEl) namaEl.value = `${item.nama_item} - ${variant.label}`;
 
@@ -1165,7 +1238,7 @@ function pilihAtributVarian(attrId, valueId) {
         });
         if (match) {
             varianState.matched = match;
-            document.getElementById('modalVarianHargaPreview').textContent = 'Rp ' + match.harga_efektif.toLocaleString('id-ID');
+            document.getElementById('modalVarianHargaPreview').textContent = 'Rp ' + hargaVarianDari(match, window.POS_KANAL).toLocaleString('id-ID');
             document.getElementById('btnKonfirmasiVarian').disabled = false;
             return;
         }

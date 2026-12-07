@@ -33,6 +33,7 @@ class LaporanTransaksiKasirExport implements FromArray, WithStyles, WithTitle
         private bool $semuaCabang,
         private ?string $namaUser = null,
         private ?array $internal = null,
+        private ?string $kanalLabel = null, // 4.64 — filter Offline / Online
     ) {
     }
 
@@ -46,7 +47,8 @@ class LaporanTransaksiKasirExport implements FromArray, WithStyles, WithTitle
         $rows = [
             ['LAPORAN TRANSAKSI'],
             ['Periode: ' . $this->judul],
-            ['Cabang: ' . $this->cabangNama],
+            // 4.64 — filter kanal ditulis di baris yang sama supaya letak header tabel tidak bergeser
+            ['Cabang: ' . $this->cabangNama . ($this->kanalLabel ? ' · Penjualan: ' . $this->kanalLabel : '')],
         ];
 
         if ($this->level === 'transaksi') {

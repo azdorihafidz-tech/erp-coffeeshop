@@ -58,6 +58,22 @@ class ItemVariant extends Model
         return (float) ($this->harga_override ?? $this->item?->harga_jual ?? 0);
     }
 
+    /**
+     * 4.64 — harga varian untuk Offline / Online. Varian yang punya harga sendiri tetap
+     * memakai harganya (varian belum punya kolom harga online); varian tanpa harga sendiri
+     * ikut Harga Jual Online produk induk (kosong = Harga Jual).
+     */
+    public function hargaUntukKanal(\App\Enums\KanalPenjualan|string|null $kanal): float
+    {
+        if ($this->harga_override === null
+            && \App\Enums\KanalPenjualan::dari($kanal) === \App\Enums\KanalPenjualan::Online
+            && ($online = $this->item?->hargaOnline()) !== null) {
+            return $online;
+        }
+
+        return $this->harga_efektif;
+    }
+
     /** Label gabungan nilai atribut, mis. "M / Mentai" — dipakai UI Tahap 3. */
     public function getLabelAttribute(): string
     {

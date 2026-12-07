@@ -91,6 +91,63 @@ class PanduanKontenSeeder extends Seeder
         $this->timItUpdate();
         // Tahap P — perbaikan bug (porting dimsum 4.50/4.51, 2026-11-17)
         $this->perbaikanPortingUpdate();
+        // 4.64 — Penjualan Offline / Online (2026-12-03)
+        $this->penjualanOnlineUpdate();
+    }
+
+    /**
+     * 4.64 — Penjualan Offline / Online (harga online). Ditempel SETELAH konten panduan
+     * (marker), jadi aman walau panduan induknya diisi ulang.
+     */
+    private function penjualanOnlineUpdate(): void
+    {
+        $marker = '<!-- PENJUALAN-ONLINE-464 -->';
+        $daftar = [
+            'cabang' => <<<'MD'
+## 🔄 Update — Penjualan Online
+- **Config POS → Penjualan Online** (bawaan **mati**). Nyalakan kalau cabang ini menerima pesanan lewat aplikasi online dengan harga berbeda.
+- Setelah dinyalakan: POS cabang ini punya pilihan **Offline / Online**, Produk Jual punya kolom **Harga Jual Online**, dan Laporan Transaksi / Produk / Kategori punya filter **Semua / Offline / Online**.
+- Dimatikan lagi: semua pilihan itu hilang dan POS kembali memakai Harga Jual biasa. Transaksi yang sudah tercatat Online tetap tersimpan.
+MD,
+            'produk-jual' => <<<'MD'
+## 🔄 Update — Harga Jual Online
+- Kolom **Harga Jual Online** (di sebelah Harga Jual) muncul kalau ada cabang yang menyalakan **Penjualan Online** (Cabang → Edit → Config POS).
+- Harga ini dipakai POS saat kasir memilih **Online**. **Kosong = sama dengan Harga Jual**, jadi produk tidak pernah terjual Rp0.
+- Varian yang punya harga sendiri tetap memakai harga variannya; varian tanpa harga sendiri ikut Harga Jual Online.
+- Di daftar Produk Jual, produk yang punya harga online menampilkan "Online Rp …" di bawah harganya.
+MD,
+            'pos' => <<<'MD'
+## 🔄 Update — Offline / Online
+- Di cabang yang menyalakan **Penjualan Online**, tombol **Offline | Online** ada di kanan tombol Dine-in / Takeaway.
+- **Offline** = pembeli datang ke toko (Harga Jual). **Online** = pesanan lewat aplikasi online (Harga Jual Online; kosong = Harga Jual).
+- Mengganti pilihan langsung mengganti harga di daftar produk dan di Item Order. Harga yang diubah manual oleh akun berizin Ubah Harga tidak ikut diganti.
+- Pilihan tetap sampai diganti — kembalikan ke **Offline** setelah selesai memproses pesanan online.
+- Transaksi tercatat Offline / Online (Bill Tersimpan diberi tanda **Online**). Bill meja Online hanya bisa ditambah pesanan Online, dan sebaliknya.
+- **Kirim ke Cabang** selalu Offline.
+MD,
+            'laporan-transaksi-kasir' => <<<'MD'
+## 🔄 Update — Filter Offline / Online
+- Kalau ada cabang yang menyalakan **Penjualan Online**, di bawah pilihan periode muncul filter **Semua / Offline / Online**. Filter tetap terbawa saat membuka tahun → bulan → hari, dan ikut ke Export Excel/PDF.
+- Di daftar transaksi per hari, transaksi Online diberi tanda **Online**.
+- Transaksi sebelum fitur ini dinyalakan tercatat Offline.
+MD,
+            'laporan-produk-kasir' => <<<'MD'
+## 🔄 Update — Filter Offline / Online
+- Kalau ada cabang yang menyalakan **Penjualan Online**, muncul filter **Semua / Offline / Online** di bawah pilihan periode. Angkanya tetap cocok dengan Laporan Transaksi dan Laporan Kategori pada filter yang sama. Filter ikut ke Export Excel/PDF.
+MD,
+            'laporan-kategori-kasir' => <<<'MD'
+## 🔄 Update — Filter Offline / Online
+- Kalau ada cabang yang menyalakan **Penjualan Online**, muncul filter **Semua / Offline / Online** di bawah pilihan periode. Klik kategori untuk membuka Laporan Produk dengan filter yang sama.
+MD,
+        ];
+
+        foreach ($daftar as $slug => $konten) {
+            $panduan = Panduan::where('slug', $slug)->first();
+            if (! $panduan || str_contains((string) $panduan->konten, $marker)) {
+                continue;
+            }
+            $panduan->update(['konten' => rtrim((string) $panduan->konten) . "\n\n" . $marker . "\n" . trim($konten) . "\n"]);
+        }
     }
 
     /**

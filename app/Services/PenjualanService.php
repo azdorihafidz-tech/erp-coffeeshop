@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\KanalPenjualan;
 use App\Enums\KategoriTransaksi;
 use App\Enums\StatusOrder;
 use App\Enums\TipeOrder;
@@ -106,6 +107,19 @@ class PenjualanService
         }
         $tipeTransaksi = TipeTransaksi::from($data['tipe_transaksi']);
 
+        // 4.64 — Offline / Online. Online hanya kalau saklar Penjualan Online cabang ini ON;
+        // bill meja yang sudah Online (harga_dari_bill) tetap dibayar sebagai Online walau
+        // saklarnya dimatikan setelah bill disimpan.
+        $kanal = KanalPenjualan::dari($data['kanal_penjualan'] ?? null);
+        if ($kanal === KanalPenjualan::Online) {
+            if ($isKirim) {
+                throw new \Exception('Kirim ke Cabang selalu tercatat Offline. Pilih Offline lalu kirim lagi.');
+            }
+            if (empty($data['harga_dari_bill']) && ! $cabang->penjualanOnlineAktif()) {
+                throw new \Exception('Penjualan Online belum dinyalakan untuk cabang ini. Nyalakan di Cabang → Edit → Config POS → Penjualan Online.');
+            }
+        }
+
         if (! $isKirim && ! $cabang->tipeTransaksiAktif($tipeTransaksi)) {
             throw new \Exception("Tipe transaksi \"{$tipeTransaksi->label()}\" tidak aktif untuk outlet ini.");
         }
@@ -116,7 +130,7 @@ class PenjualanService
 
         // 4.52 — harga_dari_bill hanya diisi BillService::closeBill (harga sudah dikunci saat item masuk Bill);
         // tidak bisa dikirim dari form karena validated()/validate() membuang kunci yang tidak terdaftar.
-        [$itemRows, $totalHarga] = $this->resolveItemRows($data['items'], $cabangId, ! empty($data['harga_dari_bill']));
+        [$itemRows, $totalHarga] = $this->resolveItemRows($data['items'], $cabangId, ! empty($data['harga_dari_bill']), $kanal);
 
         $diskon = (float) ($data['diskon'] ?? 0);
         $subtotalSetelahDiskon = max(0, $totalHarga - $diskon);
@@ -144,7 +158,10 @@ class PenjualanService
             $statusProduksi = 'menunggu';
         }
 
-        $order = Order::create([
+        // 4.64 — kolom kanal_penjualan hanya ditulis kalau sudah ada (Update Database sudah jalan)
+        $kolomKanal = KanalPenjualan::siap() ? ['kanal_penjualan' => $kanal->value] : [];
+
+        $order = Order::create($kolomKanal + [
             'cabang_id'         => $cabangId,
             'nomor_order'       => $this->generateNomorOrder($cabang),
             'tanggal_order'     => $today,
@@ -293,13 +310,14 @@ class PenjualanService
      * "Ubah Harga Jual di POS": varian = harga varian (sama dengan yang tampil di POS),
      * selain itu harga produk di cabang (harga khusus cabang kalau ada).
      */
-    public function hargaResmi(Item $item, ?ItemVariant $variant, int $cabangId): float
+    public function hargaResmi(Item $item, ?ItemVariant $variant, int $cabangId, KanalPenjualan|string|null $kanal = null): float
     {
+        // 4.64 — Online: Harga Jual Online (kosong = harga offline). Varian berharga sendiri tetap harganya.
         if ($variant && (int) $variant->item_id === (int) $item->id) {
-            return (float) $variant->harga_efektif;
+            return $variant->hargaUntukKanal($kanal);
         }
 
-        return $item->hargaEfektifDiCabang($cabangId);
+        return $item->hargaUntukKanal($cabangId, $kanal);
     }
 
     /** 4.52 — boleh mengubah harga jual di POS? Tanpa user login = tidak (Owner lolos lewat Gate::before). */
@@ -308,7 +326,7 @@ class PenjualanService
         return (bool) auth()->user()?->can('order.ubah_harga');
     }
 
-    private function resolveItemRows(array $items, int $cabangId, bool $hargaDariBill = false): array
+    private function resolveItemRows(array $items, int $cabangId, bool $hargaDariBill = false, KanalPenjualan $kanal = KanalPenjualan::Offline): array
     {
         $bolehUbahHarga = $hargaDariBill || self::bolehUbahHarga();
         $totalHarga = 0.0;
@@ -322,7 +340,7 @@ class PenjualanService
             // Dengan izin (atau harga yang sudah dikunci di Bill meja), harga yang dikirim dipakai apa adanya.
             $hargaSatuan = (float) $row['harga_satuan'];
             if ($masterItem && ! $bolehUbahHarga) {
-                $hargaSatuan = $this->hargaResmi($masterItem, $variant, $cabangId);
+                $hargaSatuan = $this->hargaResmi($masterItem, $variant, $cabangId, $kanal);
             }
 
             // Defense-in-depth satuan (dipertahankan dari alur lama) — satuan

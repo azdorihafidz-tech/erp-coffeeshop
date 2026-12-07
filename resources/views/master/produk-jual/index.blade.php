@@ -57,6 +57,9 @@
                 <div class="fw-semibold small">{{ $item->nama_item }}</div>
                 <div class="text-muted" style="font-size:0.75rem">{{ $item->kode_item }} · {{ $item->category?->nama_kategori ?? '-' }}</div>
                 <div class="fw-bold text-success mt-1">Rp {{ number_format($item->harga_jual ?? 0, 0, ',', '.') }}</div>
+                @if($item->hargaOnline() !== null){{-- 4.64 --}}
+                <div class="small text-primary" style="font-size:0.75rem"><i class="bi bi-phone"></i> Online Rp {{ number_format($item->hargaOnline(), 0, ',', '.') }}</div>
+                @endif
                 <div class="d-flex gap-1 flex-wrap mt-1">
                     @if($item->punya_varian)<span class="badge bg-info-subtle text-info" style="font-size:0.65rem">Varian</span>@endif
                     <span class="badge {{ $item->is_active ? 'bg-success' : 'bg-secondary' }}" style="font-size:0.65rem">{{ $item->is_active ? 'Aktif' : 'Nonaktif' }}</span>

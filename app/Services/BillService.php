@@ -85,7 +85,7 @@ class BillService
     }
 
     /** Kasir tandai meja terisi manual (walk-in, belum tentu ada order). */
-    public function tandaiMejaTerisi(int $mejaId, int $userId): Bill
+    public function tandaiMejaTerisi(int $mejaId, int $userId, ?string $kanal = null): Bill
     {
         $meja = Meja::findOrFail($mejaId);
 
@@ -94,7 +94,12 @@ class BillService
             return $existing;
         }
 
-        $bill = Bill::open($meja, ['sumber_awal' => 'kasir']);
+        $data = ['sumber_awal' => 'kasir'];
+        // 4.64 — bill dari POS dengan pilihan Online (kolom belum ada = bill offline seperti dulu)
+        if ($kanal === \App\Enums\KanalPenjualan::Online->value && \Illuminate\Support\Facades\Schema::hasColumn('bills', 'kanal_penjualan')) {
+            $data['kanal_penjualan'] = $kanal;
+        }
+        $bill = Bill::open($meja, $data);
         TableEvent::log($meja->id, 'occupied', ['bill_id' => $bill->id, 'sumber' => 'kasir'], $userId, $bill->id);
 
         return $bill;
@@ -181,6 +186,7 @@ class BillService
                 // 4.52 — harga sudah dikunci saat item masuk Bill (POS/Layout Meja/QR); jangan dihitung ulang
                 // saat dibayar, supaya harga varian / harga yang diubah orang berizin tidak tertimpa.
                 'harga_dari_bill' => true,
+                'kanal_penjualan' => $bill->kanalPenjualan(), // 4.64 — bill Online tercatat Online
                 'tipe_transaksi'  => 'dine_in',
                 'nomor_meja'      => (string) $bill->meja->nomor_meja,
                 'meja_id'         => $bill->meja_id,

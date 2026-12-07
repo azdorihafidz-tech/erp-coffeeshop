@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Order;
+use App\Support\FilterKanalLaporan;
 use Carbon\Carbon;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -34,6 +35,16 @@ class LaporanBarangKasirService
     private const DISKON = 'CASE WHEN orders.total_harga > 0 THEN oi.total_harga * orders.diskon / orders.total_harga ELSE 0 END';
     private const KUNCI_PRODUK = "COALESCE(CONCAT('i', oi.item_id), CONCAT('n:', oi.nama_item))";
 
+    /** 4.64 — filter Offline / Online (null = semua). Diisi controller dari FilterKanalLaporan. */
+    private ?string $kanal = null;
+
+    public function filterKanal(?string $kanal): static
+    {
+        $this->kanal = $kanal;
+
+        return $this;
+    }
+
     /** order_items dari order sah dalam periode & cabang + join barang & kategori. */
     public function base(Carbon $dari, Carbon $sampai, ?int $cabangId): Builder
     {
@@ -46,7 +57,8 @@ class LaporanBarangKasirService
             ->whereNotIn('orders.status', Order::STATUS_TIDAK_DIHITUNG)
             ->whereBetween('orders.tanggal_order', [$dari->toDateString(), $sampai->toDateString()])
             ->when($cabangId, fn ($q) => $q->where('orders.cabang_id', $cabangId))
-            ->when(! $cabangId, fn ($q) => LaporanTransaksiKasirService::tanpaInternal($q));
+            ->when(! $cabangId, fn ($q) => LaporanTransaksiKasirService::tanpaInternal($q))
+            ->tap(fn ($q) => FilterKanalLaporan::terapkan($q, $this->kanal));
     }
 
     /** Kolom angka yang sama untuk semua pengelompokan. */
@@ -150,6 +162,7 @@ class LaporanBarangKasirService
             ->whereBetween('orders.tanggal_order', [$dari->toDateString(), $sampai->toDateString()])
             ->when($cabangId, fn ($q) => $q->where('orders.cabang_id', $cabangId))
             ->when(! $cabangId, fn ($q) => LaporanTransaksiKasirService::tanpaInternal($q))
+            ->tap(fn ($q) => FilterKanalLaporan::terapkan($q, $this->kanal))
             ->sum(DB::raw('COALESCE(orders.service_charge,0) + COALESCE(orders.take_away_fee,0)'));
     }
 

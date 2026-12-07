@@ -26,6 +26,7 @@ class Bill extends Model
         'customer_name',
         'customer_phone',
         'payment_mode',
+        'kanal_penjualan', // 4.64 — offline / online (harga online), dibawa ke order saat dibayar
     ];
 
     protected function casts(): array
@@ -91,6 +92,12 @@ class Bill extends Model
         return $query->where('status', 'closed');
     }
 
+    /** 4.64 — kanal bill ini ('offline' / 'online'). Kolom belum ada / bill lama = offline. */
+    public function kanalPenjualan(): string
+    {
+        return \App\Enums\KanalPenjualan::dari($this->getAttribute('kanal_penjualan'))->value;
+    }
+
     /** Bikin bill baru buat 1 meja (dipanggil dari BillService, bukan langsung dari controller). */
     public static function open(Meja $meja, array $data = []): self
     {
@@ -126,7 +133,8 @@ class Bill extends Model
     public function addItem(int $itemId, float $qty, ?array $varian = null, ?string $catatan = null, ?float $hargaOverride = null): BillItem
     {
         $item = Item::findOrFail($itemId);
-        $harga = $hargaOverride ?? $item->hargaEfektifDiCabang($this->cabang_id);
+        // 4.64 — bill Online (disimpan dari POS dengan pilihan Online) memakai harga online
+        $harga = $hargaOverride ?? $item->hargaUntukKanal($this->cabang_id, $this->kanalPenjualan());
 
         $billItem = $this->items()->create([
             'item_id'       => $itemId,

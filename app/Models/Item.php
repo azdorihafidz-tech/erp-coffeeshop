@@ -17,7 +17,7 @@ class Item extends Model
         'kode_item', 'nama_item', 'item_category_id', 'tipe', 'satuan',
         'harga_jual', 'harga_beli_terakhir', 'qty_minimum', 'is_active',
         'jenis', 'track_stok', 'punya_varian', 'stok_per_varian', 'foto',
-        'waktu_siap_menit',
+        'waktu_siap_menit', 'harga_jual_online',
     ];
 
     protected $fillable = [
@@ -28,6 +28,7 @@ class Item extends Model
         'tipe',
         'satuan',
         'harga_jual',
+        'harga_jual_online', // 4.64 — harga untuk penjualan Online (kosong = sama dengan Harga Jual)
         'harga_beli_terakhir',
         'qty_minimum',
         'deskripsi',
@@ -51,6 +52,7 @@ class Item extends Model
     {
         return [
             'harga_jual' => 'decimal:2',
+            'harga_jual_online' => 'decimal:2',
             'harga_beli_terakhir' => 'decimal:2',
             'qty_minimum' => 'decimal:3',
             'is_active' => 'boolean',
@@ -179,6 +181,27 @@ class Item extends Model
             return (float) $row->harga_override;
         }
         return (float) ($this->harga_jual ?? 0);
+    }
+
+    /** 4.64 — Harga Jual Online produk; null kalau kosong / 0 (= ikut harga offline). */
+    public function hargaOnline(): ?float
+    {
+        $harga = (float) ($this->getAttribute('harga_jual_online') ?? 0);
+
+        return $harga > 0 ? $harga : null;
+    }
+
+    /**
+     * 4.64 — harga produk di 1 cabang untuk Offline / Online.
+     * Online = Harga Jual Online kalau diisi, kalau kosong sama dengan harga offline cabang itu.
+     */
+    public function hargaUntukKanal(int $cabangId, \App\Enums\KanalPenjualan|string|null $kanal): float
+    {
+        if (\App\Enums\KanalPenjualan::dari($kanal) === \App\Enums\KanalPenjualan::Online && ($online = $this->hargaOnline()) !== null) {
+            return $online;
+        }
+
+        return $this->hargaEfektifDiCabang($cabangId);
     }
 
     /**

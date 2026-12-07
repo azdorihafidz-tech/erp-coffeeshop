@@ -1063,6 +1063,21 @@ Sumber: `erp-dimsum/PORTING_DIMSUM_4.54.md` + CLAUDE.md dimsum 4.54 (hanya dibac
 - **Temuan data go-live (salinan 5 Nov, tidak diubah — Owner)**: 6 komposisi bertakaran salah satuan: VD ROBUSTA 12 **kg** Roasted Robusta/gelas, VD ARABIKA 30 **kg** SKM, L LEMONTEA 25 **kg** Gula, 3 menu Bakso 3 **pcs** padahal stok Bakso kg (terpotong 3 kg/porsi). Skrip deploy menampilkannya; Laporan Bahan Baku (Per 1 produk) membuatnya terlihat.
 - **Test** `tests/Feature/LaporanBahan/*` 41 (Kasir 16, Izin 2, Konsumsi 11, Produksi 8, Riwayat 5). Regresi tiap langkah: **69 gagal lama identik, 0 baru** (612 lulus).
 
+### 4.64 🟡 Penjualan Offline / Online — Harga Jual Online (2026-12-03)
+
+Permintaan Owner: produk yang sama punya 2 harga (jualan di toko vs aplikasi online). Keputusan Owner: 5 poin usulan saja, **masukan tambahan di-skip** (online otomatis takeaway/tanpa fee, metode bayar "Aplikasi Online" + komisi, harga per aplikasi, harga online per cabang/varian, label ONLINE di struk/label cup).
+
+- **Migration** `2026_12_03_100001_add_penjualan_online`: `cabangs.penjualan_online_aktif` (bawaan **false**), `items.harga_jual_online` (nullable), `orders.kanal_penjualan` & `bills.kanal_penjualan` enum offline/online bawaan **offline** → transaksi lama = Offline. Enum `App\Enums\KanalPenjualan` (`dari()`, `siap()`).
+- **Saklar** Cabang → Edit → Config POS → **Penjualan Online** (`Cabang::penjualanOnlineAktif()`, `adaPenjualanOnline()`; semua lewat `getAttribute`/`hasColumn` → aman sebelum Update Database).
+- **Produk Jual**: kolom **Harga Jual Online** (opsional) di sebelah Harga Jual, tampil kalau ada cabang yang menyalakan saklar (atau produk sudah punya harga online). 0/kosong = NULL = sama dengan harga offline. Daftar Produk Jual menampilkan "Online Rp …". Satu harga online untuk semua cabang.
+- **Aturan harga** (`Item::hargaUntukKanal`, `ItemVariant::hargaUntukKanal`, `PenjualanService::hargaResmi(..., $kanal)`): Online + harga online diisi → harga online; kosong → harga offline (harga cabang / Harga Jual). Varian dengan harga sendiri tetap harga varian; varian tanpa harga ikut harga online produk.
+- **POS**: tombol **Offline | Online** sebaris dengan tipe transaksi, rata kanan (grid produk tidak turun — diukur sama persis di 1400/1024/500 px). Pindah → harga di grid, Item Tambahan, dan baris keranjang yang masih memakai harga resmi ikut berganti (harga yang diubah manual oleh akun berizin tidak ditimpa). Pilihan tetap setelah transaksi selesai. Bill Tersimpan diberi badge Online. Mode **Kirim ke Cabang** memaksa Offline & menyembunyikan tombol.
+- **Server**: `kanal_penjualan` divalidasi (`OrderRequest`, `simpanBill`), dicatat di order (Charge, Save Bill takeaway) dan bill meja (`BillService::tandaiMejaTerisi`, `closeBill` meneruskan kanal bill → order). Online ditolak kalau saklar cabang mati (kecuali bayar bill yang sudah dibuka), Kirim ke Cabang Online ditolak, **satu bill meja satu kanal** (menambah pesanan beda kanal ke meja yang sama ditolak). Harga tetap dikunci 4.52: kasir tanpa "Ubah Harga" otomatis memakai harga online. Layout Meja tambah item memakai harga kanal bill. Tidak ada izin/menu baru (tidak perlu `PERMISSION_BARU`/Paket).
+- **Laporan Transaksi / Produk / Kategori** (menu Penjualan): filter **Semua / Offline / Online** (`App\Support\FilterKanalLaporan`, partial `penjualan/laporan/_kanal`) — tampil hanya kalau saklar cabang yang dilihat ON (Semua Cabang: ada cabang yang ON), `?kanal` diabaikan kalau tidak tampil. Ikut ke semua tautan drill-down & export (nama file + baris "Penjualan: Online" di Excel/PDF). Angka tetap cocok antar 3 laporan (Σ produk + biaya tambahan = transaksi) per kanal. Baris transaksi Online diberi tanda.
+- Tooltip `cabang.penjualan_online_aktif`, `master_produk_jual.harga_jual_online`, `pos.kanal_penjualan`, `laporan_kasir.kanal`; panduan `cabang`, `produk-jual`, `pos`, 3 laporan kasir (marker `<!-- PENJUALAN-ONLINE-464 -->`); Kamus `pos`, `cabang`, `produk-jual`, 3 laporan kasir, `cara-mengatur-harga`.
+- **Test** `PenjualanOnlineTest` 16 (138 assertion). Suite terkait (POS harga, laporan kasir, Jenis Pembeli, Kiriman/Retur, Label Cup, Kamus, Paket, Update Database, …) 174/174. Smoke DB dev (salinan go-live, rollback): 25 halaman + export 200, charge Online kasir = harga online, Chrome headless POS kasir & owner 16/17 cek JS lulus, 0 error JS di POS/laporan/form.
+- Belum dibuat (skip Owner): laporan lain (Laba Rugi, Dashboard, Closing, Laporan Penjualan lama) tidak memisah kanal; pesanan QR yang digabung ke bill Online tetap memakai harga menu QR.
+
 ---
 
 ## 5. STRATEGI PENGEMBANGAN
@@ -1542,6 +1557,12 @@ Rekomendasi takaran (belum disetujui, perlu validasi Owner):
 - [ ] Setelah ketiganya: hapus `public/deploy-laporan-bahan.php` dari repo
 - [ ] Owner go-live: perbaiki 6 komposisi bertakaran salah satuan (VD ROBUSTA, VD ARABIKA, L LEMONTEA, 3 menu Bakso) lalu cek Per 1 produk di Laporan Bahan Baku
 - [ ] Opsional: beri Admin Pusat izin Laporan → Konsumsi Bahan & Produk (bawaan masih Owner saja)
+
+### 12.27 Penjualan Offline / Online (2026-12-03, lihat 4.64)
+- [x] Saklar cabang, Harga Jual Online, POS Offline|Online, kanal tercatat di order/bill, filter 3 laporan kasir, panduan/tooltip/Kamus, 16 test — commit lokal
+- [ ] Owner: setuju push + deploy (1 migration → Update from Remote → Deploy → **Update Database**) di demo → go-live → WONGKO PI
+- [ ] NANTI, saat mulai dipakai (keputusan Owner 2026-12-07: **belum dipakai sekarang, saklar dibiarkan mati** di semua instalasi): nyalakan saklar di cabang yang jualan online, isi Harga Jual Online di produk yang harganya beda
+- [ ] Nanti (di-skip Owner): online otomatis takeaway/tanpa fee, metode bayar aplikasi + komisi, harga per aplikasi, harga online per cabang/varian, label ONLINE di struk/label cup, kanal di laporan lain
 
 ---
 

@@ -1303,6 +1303,20 @@ class TooltipKontenSeeder extends Seeder
             Tooltip::updateOrCreate(['key' => $d['key']], array_merge($d, ['modul' => 'stok', 'urutan' => 92 + $i, 'aktif' => true]));
         }
 
+        // 4.64 — Penjualan Offline / Online (harga online)
+        foreach ([
+            ['key' => 'cabang.penjualan_online_aktif', 'title' => 'Penjualan Online', 'modul' => 'cabang', 'urutan' => 32,
+             'content' => 'OFF (bawaan): tidak ada yang berubah. ON: di POS cabang ini muncul pilihan Offline / Online di sebelah tipe transaksi, Produk Jual punya kolom Harga Jual Online, dan Laporan Transaksi / Produk / Kategori punya filter Semua / Offline / Online.'],
+            ['key' => 'master_produk_jual.harga_jual_online', 'title' => 'Harga Jual Online', 'modul' => 'master_produk_jual', 'urutan' => 91,
+             'content' => 'Harga yang dipakai POS saat kasir memilih Online (pesanan lewat aplikasi online). Kosong = sama dengan Harga Jual. Varian yang punya harga sendiri tetap memakai harga variannya.'],
+            ['key' => 'pos.kanal_penjualan', 'title' => 'Offline / Online', 'modul' => 'penjualan', 'urutan' => 23,
+             'content' => 'Offline: pembeli datang ke toko, harga = Harga Jual. Online: pesanan lewat aplikasi online, harga = Harga Jual Online (kosong = Harga Jual). Mengganti pilihan langsung mengganti harga di daftar produk dan Item Order. Transaksi tercatat Offline/Online di laporan. Pilihan tetap sampai diganti.'],
+            ['key' => 'laporan_kasir.kanal', 'title' => 'Penjualan Offline / Online', 'modul' => 'penjualan', 'urutan' => 24,
+             'content' => 'Semua: semua penjualan. Offline / Online: hanya transaksi yang dicatat kasir dengan pilihan itu di POS. Transaksi sebelum fitur ini dinyalakan tercatat Offline.'],
+        ] as $d) {
+            Tooltip::updateOrCreate(['key' => $d['key']], array_merge($d, ['aktif' => true]));
+        }
+
         // Tooltip lama (firstOrCreate di atas tidak menimpa) yang masih menyebut
         // nama Kopi Drip → penanda, ditampilkan sesuai Pengaturan Umum.
         Tooltip::where('content', 'like', '%Kopi Drip%')->get()->each(function (Tooltip $t) {

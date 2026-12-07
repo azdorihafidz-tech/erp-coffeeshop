@@ -22,6 +22,11 @@ class ProdukJualRequest extends FormRequest
         $this->merge([
             'harga_jual' => preg_replace('/\D/', '', $this->harga_jual ?? ''),
         ]);
+        // 4.64 — Harga Jual Online: kosong / 0 = sama dengan Harga Jual (disimpan null)
+        if ($this->has('harga_jual_online')) {
+            $online = preg_replace('/\D/', '', (string) $this->harga_jual_online);
+            $this->merge(['harga_jual_online' => (int) $online > 0 ? $online : null]);
+        }
     }
 
     public function rules(): array
@@ -36,6 +41,7 @@ class ProdukJualRequest extends FormRequest
             'tipe'             => ['required', Rule::in(['produk_jual', 'produk_tambahan'])],
             'satuan'           => ['required', 'string', 'max:20'],
             'harga_jual'       => ['required', 'numeric', 'min:0'],
+            'harga_jual_online' => ['nullable', 'numeric', 'min:0'], // 4.64
             // E6 (2026-09-23) — estimasi menit siap, opsional
             'waktu_siap_menit' => ['nullable', 'integer', 'min:0', 'max:180'],
             'deskripsi'        => ['nullable', 'string', 'max:500'],

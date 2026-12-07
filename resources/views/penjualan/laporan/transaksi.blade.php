@@ -7,6 +7,8 @@
     $isTransaksi = $posisi['level'] === 'transaksi';
     $namaKolom = match ($posisi['level']) { 'tahun' => 'Tahun', 'bulan' => 'Bulan', 'hari' => 'Tanggal', default => 'Jam' };
     $tingkatBawah = match ($posisi['level']) { 'tahun' => 'bulan', 'bulan' => 'hari', 'hari' => 'transaksi', default => 'struk' };
+    // 4.64 — filter Offline / Online ikut dibawa di semua tautan laporan ini
+    $pk = $kanal['params'] ?? [];
 @endphp
 
 @section('content')
@@ -42,12 +44,15 @@
                     'tahun_ini' => ['Tahun ini', ['tahun' => now()->year]],
                     'semua'     => ['Selama ini', ['semua' => 1]],
                 ] as $key => [$label, $params])
-                <a href="{{ route($route, $params) }}"
+                <a href="{{ route($route, $params + $pk) }}"
                    class="btn btn-sm {{ $cepat === $key ? 'btn-dark' : 'btn-outline-dark' }}">{{ $label }}</a>
                 @endforeach
             </div>
         </div>
         <form method="GET" action="{{ route($route) }}" class="d-flex flex-wrap align-items-end gap-2 ms-lg-auto" id="formRentang">
+            @foreach($pk as $k => $v)
+            <input type="hidden" name="{{ $k }}" value="{{ $v }}">
+            @endforeach
             <div>
                 <label class="small text-muted mb-1 d-block" for="rentangDari">Dari tanggal <x-tooltip key="laporan_transaksi_kasir.rentang" /></label>
                 <input type="date" id="rentangDari" name="dari" class="form-control form-control-sm" required
@@ -65,10 +70,12 @@
     </div>
 </div>
 
+@include('penjualan.laporan._kanal', ['kanal' => $kanal])
+
 {{-- Jejak halaman + tombol kembali --}}
 <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
     @if($jejak['kembali'])
-    <a href="{{ route($route, $jejak['kembali']) }}" class="btn btn-sm btn-outline-secondary">
+    <a href="{{ route($route, $jejak['kembali'] + $pk) }}" class="btn btn-sm btn-outline-secondary">
         <i class="bi bi-arrow-left me-1"></i>Kembali
     </a>
     @endif
@@ -76,7 +83,7 @@
         <ol class="breadcrumb mb-0 small">
             @foreach($jejak['jejak'] as $j)
             @if($j['params'])
-            <li class="breadcrumb-item"><a href="{{ route($route, $j['params']) }}">{{ $j['label'] }}</a></li>
+            <li class="breadcrumb-item"><a href="{{ route($route, $j['params'] + $pk) }}">{{ $j['label'] }}</a></li>
             @else
             <li class="breadcrumb-item active fw-semibold" aria-current="page">{{ $j['label'] }}</li>
             @endif
@@ -201,6 +208,7 @@
                                 <div class="text-muted" style="font-size:0.75rem">
                                     @if($semuaCabang && $r['cabang']){{ $r['cabang'] }} · @endif{{ $r['pelanggan'] }}
                                     @if($r['tipe']) · {{ $r['tipe'] }}@endif
+                                    @if(! empty($r['online']))<span class="badge bg-primary ms-1">Online</span>@endif
                                     @if($r['metode']) · {{ $r['metode'] }}@endif
                                 </div>
                             </td>
@@ -211,9 +219,9 @@
                         </tr>
                         @else
                         <tr role="button" class="{{ $r['transaksi'] ? '' : 'text-muted' }}"
-                            onclick="window.location='{{ route($route, $r['params']) }}'">
+                            onclick="window.location='{{ route($route, $r['params'] + $pk) }}'">
                             <td>
-                                <a href="{{ route($route, $r['params']) }}" class="text-decoration-none {{ $r['transaksi'] ? 'fw-semibold' : 'text-muted' }}">
+                                <a href="{{ route($route, $r['params'] + $pk) }}" class="text-decoration-none {{ $r['transaksi'] ? 'fw-semibold' : 'text-muted' }}">
                                     {{ $posisi['level'] === 'hari' ? \App\Services\LaporanTransaksiKasirService::tanggal(\Carbon\Carbon::parse($r['params']['tanggal']), 'pendek') : $r['label'] }}
                                 </a>
                             </td>
@@ -290,7 +298,7 @@
         'pendapatan' => $grafik->pluck('pendapatan')->values(),
         'transaksi'  => $grafik->map(fn ($g) => $g['transaksi'])->values(),
         'keuntungan' => $lihatUntung ? $grafik->pluck('keuntungan')->values() : null,
-        'link'       => $isTransaksi ? null : $grafik->map(fn ($g) => route($route, $g['params']))->values(),
+        'link'       => $isTransaksi ? null : $grafik->map(fn ($g) => route($route, $g['params'] + $pk))->values(),
     ];
 @endphp
 @push('scripts')

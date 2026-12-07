@@ -466,6 +466,18 @@
                             </div>
                             <div class="form-text small mt-0">OFF: POS berjualan biasa (Retail). ON: muncul pilihan Retail / Wholesale / Kirim ke Cabang.</div>
                         </div>
+                        {{-- 4.64 — saklar Penjualan Offline / Online (harga online), bawaan OFF --}}
+                        <div class="border-top pt-2 mb-2">
+                            <div class="form-check form-switch">
+                                <input type="hidden" name="penjualan_online_aktif" value="0">
+                                <input class="form-check-input" type="checkbox" role="switch" id="penjualanOnlineAktif" name="penjualan_online_aktif" value="1"
+                                    {{ old('penjualan_online_aktif', $cabang->getAttribute('penjualan_online_aktif') ?? false) ? 'checked' : '' }}>
+                                <label class="form-check-label small fw-medium" for="penjualanOnlineAktif">
+                                    Penjualan Online <x-tooltip key="cabang.penjualan_online_aktif" placement="top" />
+                                </label>
+                            </div>
+                            <div class="form-text small mt-0">ON: POS punya pilihan Offline / Online, Produk Jual punya kolom Harga Jual Online, Laporan Transaksi/Produk/Kategori punya filter Offline / Online.</div>
+                        </div>
                         <div class="row g-2">
                             <div class="col-6">
                                 <x-input-rupiah name="take_away_fee" label="Takeaway Fee" :value="old('take_away_fee', $cabang->take_away_fee ?? 0)" />

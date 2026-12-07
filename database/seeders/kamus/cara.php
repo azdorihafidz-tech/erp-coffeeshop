@@ -232,11 +232,11 @@ MD,
     [
         'slug' => 'cara-mengatur-harga', 'judul' => 'Bagaimana mengatur harga?', 'kelompok' => 'Cara Melakukan', 'urutan' => 80,
         'letak' => 'Bahan Baku / Produk Jual / Role & Hak Akses',
-        'ringkasan' => 'Harga jual (umum, per cabang, varian), Harga Beli Terakhir bahan, harga PO, dan izin kasir mengubah harga di POS.',
+        'ringkasan' => 'Harga jual (umum, per cabang, varian, online), Harga Beli Terakhir bahan, harga PO, dan izin kasir mengubah harga di POS.',
         'izin' => ['master.produk_jual.view', 'master.bahan_baku.view'],
         'route_names' => [],
         'terkait' => ['produk-jual', 'bahan-baku', 'purchase-order', 'pos', 'cara-produk-di-banyak-cabang'],
-        'kata_kunci' => 'harga harga jual harga beli harga per cabang harga beli terakhir harga varian ubah harga promo diskon',
+        'kata_kunci' => 'harga harga jual harga beli harga per cabang harga beli terakhir harga varian harga online gofood grabfood ubah harga promo diskon',
         'konten' => <<<'MD'
 ## Jenis harga
 
@@ -245,6 +245,7 @@ MD,
 | **Harga Jual** | Produk Jual | Harga di POS & menu QR semua cabang |
 | **Harga per cabang** | Produk Jual → bagian cabang | Menggantikan harga jual di cabang itu (kosong = harga jual) |
 | **Harga Varian** | Produk Jual → Varian | Harga kombinasi varian (kosong = harga produk) |
+| **Harga Jual Online** | Produk Jual (muncul kalau ada cabang yang menyalakan Penjualan Online) | Harga di POS saat kasir memilih **Online** (kosong = harga offline) |
 | **Harga Beli Terakhir** | Bahan Baku & Kemasan (diperbarui otomatis tiap PO diterima & hasil Produksi/Roastery) | Perkiraan modal di komposisi; harga awal form PO; batch Penyesuaian naik & Transfer |
 | **Harga PO** | Form PO | Modal batch yang sebenarnya (FIFO) |
 | Ubah harga di POS | Centangan **Ubah Harga Jual di POS** | Tanpa centangan, kasir tidak bisa mengubah harga |

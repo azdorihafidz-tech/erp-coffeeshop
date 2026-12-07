@@ -68,6 +68,12 @@ class Order extends Model
             ->whereNotIn('orders.status', self::STATUS_TIDAK_DIHITUNG);
     }
 
+    /** 4.64 — penjualan Online (harga online)? Kolom belum ada / order lama = Offline. */
+    public function isOnline(): bool
+    {
+        return $this->getAttribute('kanal_penjualan') === \App\Enums\KanalPenjualan::Online->value;
+    }
+
     /** Order yang boleh dihapus: hanya yang tidak pernah/tidak lagi memotong stok & kas. */
     public function bolehDihapus(): bool
     {
@@ -90,6 +96,7 @@ class Order extends Model
         // Roastery V2 Minggu 6-7 — multi-kanal jual (retail/wholesale/internal)
         'customer_type',
         'outlet_tujuan_id',
+        'kanal_penjualan', // 4.64 — offline / online (harga online)
         // Kirim ke Cabang (FASE_PRODUKSI_GEROBAK Tahap 2) — penjualan internal menunggu Terima
         'status_kirim',
         'diterima_at',

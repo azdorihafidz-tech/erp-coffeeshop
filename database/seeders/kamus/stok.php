@@ -495,7 +495,7 @@ MD,
         'izin' => ['master.produk_jual.view'],
         'route_names' => ['master.produk-jual.*'],
         'terkait' => ['pos', 'bahan-baku', 'master-bumbu-pusat', 'label-cup', 'cara-produk-di-banyak-cabang', 'cara-produk-tidak-muncul-di-pos', 'cara-membuat-resep', 'cara-mengatur-harga'],
-        'kata_kunci' => 'produk jual menu produk harga jual harga per cabang resep komposisi varian ukuran foto produk kategori produk import bumbu hpp modal estimasi waktu siap',
+        'kata_kunci' => 'produk jual menu produk harga jual harga per cabang harga online harga jual online resep komposisi varian ukuran foto produk kategori produk import bumbu hpp modal estimasi waktu siap',
         'konten' => <<<'MD'
 ## Fungsi
 Mendaftarkan produk yang dijual di POS. Produk jual **tidak punya stok sendiri** — saat terjual, bahan di **komposisinya** yang dipotong (kecuali produk tanpa komposisi yang stoknya diisi, mis. pack biji kopi).
@@ -511,6 +511,7 @@ Mendaftarkan produk yang dijual di POS. Produk jual **tidak punya stok sendiri**
 | Tipe: **Produk Jual** | Tampil di grid utama POS |
 | Tipe: **Produk Tambahan** | Tampil di bagian "Item Tambahan" (berbayar, mis. extra shot). Komposisinya dipotong saat terjual; tanpa komposisi memakai stoknya sendiri |
 | Harga Jual / harga per cabang | Harga di POS & menu QR. Kasir hanya bisa mengubahnya di POS kalau punya centangan Ubah Harga |
+| **Harga Jual Online** (opsional) | Muncul kalau ada cabang yang menyalakan **Penjualan Online** (Cabang → Edit → Config POS). Dipakai POS saat kasir memilih **Online** — satu harga untuk semua cabang. Kosong = sama dengan harga offline (harga per cabang / Harga Jual). Varian yang punya harga sendiri tetap memakai harga varian itu |
 | Status Aktif | Tidak aktif = hilang dari POS |
 | Kategori | Chip filter di POS, Laporan Kategori, dan **Label Cup** (kategori yang dicetak diatur per cabang) |
 | Jenis Menu (opsional) | Kelompok untuk Laporan Laba Rugi "Per Jenis Menu". Namanya ikut tersimpan di order saat dijual |

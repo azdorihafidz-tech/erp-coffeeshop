@@ -43,6 +43,7 @@ class Cabang extends Model
         'takeaway_aktif',
         'frozen_aktif',
         'jenis_pembeli_aktif', // 2026-11-10 — saklar Jenis Pembeli di POS gudang/roastery
+        'penjualan_online_aktif', // 4.64 — saklar Penjualan Offline/Online (harga online)
         'nomor_meja_aktif',
         'take_away_fee',
         'service_charge_persen',
@@ -74,6 +75,7 @@ class Cabang extends Model
             'takeaway_aktif'         => 'boolean',
             'frozen_aktif'           => 'boolean',
             'jenis_pembeli_aktif'    => 'boolean',
+            'penjualan_online_aktif' => 'boolean',
             'nomor_meja_aktif'       => 'boolean',
             'take_away_fee'          => 'decimal:2',
             'service_charge_persen'  => 'decimal:2',
@@ -105,6 +107,26 @@ class Cabang extends Model
     {
         return in_array($this->tipe?->value, self::TIPE_JENIS_PEMBELI, true)
             && (bool) $this->getAttribute('jenis_pembeli_aktif');
+    }
+
+    /**
+     * 4.64 — saklar "Penjualan Online" cabang ini (Cabang → Edit → Config POS, bawaan mati).
+     * Dibaca lewat getAttribute supaya aman sebelum migration dijalankan (kolom belum ada = mati).
+     */
+    public function penjualanOnlineAktif(): bool
+    {
+        return (bool) $this->getAttribute('penjualan_online_aktif');
+    }
+
+    /**
+     * 4.64 — ada cabang aktif yang menyalakan Penjualan Online? Dipakai bagian yang berlaku
+     * untuk semua cabang: kolom Harga Jual Online di Produk Jual dan filter laporan saat
+     * "Semua Cabang".
+     */
+    public static function adaPenjualanOnline(): bool
+    {
+        return \Illuminate\Support\Facades\Schema::hasColumn('cabangs', 'penjualan_online_aktif')
+            && self::where('is_active', true)->where('penjualan_online_aktif', true)->exists();
     }
 
     /** Tahap 3 D'mentai — cek apakah tipe transaksi ini aktif utk cabang ini. */

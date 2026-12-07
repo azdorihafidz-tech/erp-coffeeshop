@@ -113,6 +113,18 @@
                         <label class="form-label small fw-semibold">Harga Jual (default) *</label>
                         <x-input-rupiah name="harga_jual" :value="old('harga_jual', $item->harga_jual ?? 0)" />
                     </div>
+                    {{-- 4.64 — hanya kalau ada cabang yang menyalakan Penjualan Online (atau produk ini sudah punya harga online) --}}
+                    @if(\App\Models\Cabang::adaPenjualanOnline() || (float) ($item?->getAttribute('harga_jual_online') ?? 0) > 0)
+                    <div class="col-12 col-md-6">
+                        <label class="form-label small fw-semibold">
+                            Harga Jual Online <span class="text-muted fw-normal">(opsional)</span>
+                            <x-tooltip key="master_produk_jual.harga_jual_online" placement="top" />
+                        </label>
+                        <x-input-rupiah name="harga_jual_online" :value="old('harga_jual_online', $item?->getAttribute('harga_jual_online') ?? 0)"
+                            placeholder="Kosong = sama dengan Harga Jual" />
+                        <div class="form-text">Dipakai POS saat kasir memilih <strong>Online</strong>.</div>
+                    </div>
+                    @endif
                     <div class="col-12 col-md-6">
                         <label class="form-label small fw-semibold">
                             Estimasi Waktu Siap (menit) <span class="text-muted fw-normal">(Opsional)</span>

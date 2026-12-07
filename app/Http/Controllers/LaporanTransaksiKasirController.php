@@ -6,6 +6,7 @@ use App\Exports\LaporanTransaksiKasirExport;
 use App\Models\Cabang;
 use App\Services\LaporanTransaksiKasirService;
 use App\Support\CabangLaporan;
+use App\Support\FilterKanalLaporan;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
@@ -28,6 +29,9 @@ class LaporanTransaksiKasirController extends Controller
         $cabangId = CabangLaporan::id();
         $lihatUntung = auth()->user()->can(self::IZIN_KEUNTUNGAN);
         $posisi = $svc->bacaPosisi($request);
+        // 4.64 — filter Semua / Offline / Online (hanya kalau saklar Penjualan Online ON)
+        $kanal = FilterKanalLaporan::baca($request, $cabangId);
+        $svc->filterKanal($kanal['kanal']);
 
         if ($posisi['level'] === 'transaksi') {
             $baris = $svc->transaksi($posisi['tanggal'], $cabangId);
@@ -50,7 +54,7 @@ class LaporanTransaksiKasirController extends Controller
         $internal = $svc->internalTidakDihitung($cabangId, ...$svc->rentangPosisi($posisi));
 
         if (in_array($request->export, ['excel', 'pdf'], true)) {
-            return $this->export($request->export, $posisi, $baris, $total, $judul, $cabangNama, $lihatUntung, $cabangId === null, $internal);
+            return $this->export($request->export, $posisi, $baris, $total, $judul, $cabangNama, $lihatUntung, $cabangId === null, $internal, $kanal['label']);
         }
 
         return view('penjualan.laporan.transaksi', [
@@ -66,23 +70,24 @@ class LaporanTransaksiKasirController extends Controller
             'jejak'       => $svc->jejak($posisi),
             'cepat'       => $svc->pilihanCepatAktif($posisi),
             'isian'       => $svc->isianRentang($posisi),
+            'kanal'       => $kanal,
         ]);
     }
 
-    private function export(string $format, array $posisi, $baris, array $total, string $judul, string $cabangNama, bool $lihatUntung, bool $semuaCabang, ?array $internal)
+    private function export(string $format, array $posisi, $baris, array $total, string $judul, string $cabangNama, bool $lihatUntung, bool $semuaCabang, ?array $internal, ?string $kanalLabel = null)
     {
-        $nama = 'Laporan-Transaksi-' . str($judul)->before(' (')->slug() . '-' . now()->format('Ymd-His');
+        $nama = 'Laporan-Transaksi-' . str($judul)->before(' (')->slug() . ($kanalLabel ? '-' . str($kanalLabel)->slug() : '') . '-' . now()->format('Ymd-His');
 
         if ($format === 'excel') {
             return Excel::download(
-                new LaporanTransaksiKasirExport($posisi['level'], $baris, $total, $judul, $cabangNama, $lihatUntung, $semuaCabang, auth()->user()->name, $internal),
+                new LaporanTransaksiKasirExport($posisi['level'], $baris, $total, $judul, $cabangNama, $lihatUntung, $semuaCabang, auth()->user()->name, $internal, $kanalLabel),
                 $nama . '.xlsx'
             );
         }
 
         $pdf = Pdf::loadView('penjualan.laporan.transaksi-pdf', [
             'judulLaporan' => 'Laporan Transaksi',
-            'filterInfo'   => ['Periode' => $judul, 'Cabang' => $cabangNama],
+            'filterInfo'   => ['Periode' => $judul, 'Cabang' => $cabangNama] + ($kanalLabel ? ['Penjualan' => $kanalLabel] : []),
             'level'        => $posisi['level'],
             'baris'        => $baris,
             'total'        => $total,

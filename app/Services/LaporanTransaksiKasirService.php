@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Order;
+use App\Support\FilterKanalLaporan;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -102,6 +103,16 @@ class LaporanTransaksiKasirService
         return ['level' => 'transaksi', 'tahun' => now()->year, 'bulan' => now()->month, 'tanggal' => today(), 'rentang' => null, 'asal' => null];
     }
 
+    /** 4.64 — filter Offline / Online (null = semua). Diisi controller dari FilterKanalLaporan. */
+    private ?string $kanal = null;
+
+    public function filterKanal(?string $kanal): static
+    {
+        $this->kanal = $kanal;
+
+        return $this;
+    }
+
     /** Query dasar order sah + kolom hpp per order (subquery, tanpa dobel baris). */
     public function base(?int $cabangId): Builder
     {
@@ -114,7 +125,8 @@ class LaporanTransaksiKasirService
             ->terhitung()
             ->leftJoinSub($hpp, 'oi_hpp', 'oi_hpp.order_id', '=', 'orders.id')
             ->when($cabangId, fn ($q) => $q->where('orders.cabang_id', $cabangId))
-            ->when(! $cabangId, fn ($q) => self::tanpaInternal($q));
+            ->when(! $cabangId, fn ($q) => self::tanpaInternal($q))
+            ->tap(fn ($q) => FilterKanalLaporan::terapkan($q, $this->kanal));
     }
 
     /** Buang penjualan Internal Roastery → outlet (mode Semua Cabang). */
@@ -136,6 +148,7 @@ class LaporanTransaksiKasirService
         }
         $r = Order::query()->terhitung()->where('orders.customer_type', 'internal')
             ->when($dari && $sampai, fn ($q) => $q->whereBetween('orders.tanggal_order', [$dari->toDateString(), $sampai->toDateString()]))
+            ->tap(fn ($q) => FilterKanalLaporan::terapkan($q, $this->kanal))
             ->toBase()->selectRaw('COUNT(*) as n, COALESCE(SUM(orders.total_bayar),0) as total')->first();
 
         return (int) $r->n > 0 ? ['transaksi' => (int) $r->n, 'pendapatan' => (float) $r->total] : null;
@@ -252,6 +265,7 @@ class LaporanTransaksiKasirService
                         ? 'Internal → ' . ($o->outletTujuan?->nama_cabang ?? '-')
                         : ($o->pelanggan?->nama_pelanggan ?: ($o->nama_pelanggan ?: 'Umum')),
                     'tipe'       => $o->tipe_transaksi?->label(),
+                    'online'     => $o->isOnline(), // 4.64
                     'metode'     => $metode->implode(' + '),
                     'pendapatan' => $pendapatan,
                     'hpp'        => $hpp,

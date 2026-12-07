@@ -71,7 +71,7 @@ class MasterProdukJualController extends Controller
 
         $data = $request->safe()->only([
             'kode_item', 'nama_item', 'item_category_id', 'jenis_olahan_id', 'tipe', 'satuan',
-            'harga_jual', 'deskripsi', 'waktu_siap_menit',
+            'harga_jual', 'harga_jual_online', 'deskripsi', 'waktu_siap_menit',
         ]);
         $data['kode_item']       = strtoupper($data['kode_item']);
         $this->buangKolomBelumAda($data);
@@ -126,7 +126,7 @@ class MasterProdukJualController extends Controller
 
         $data = $request->safe()->only([
             'kode_item', 'nama_item', 'item_category_id', 'jenis_olahan_id', 'tipe', 'satuan',
-            'harga_jual', 'deskripsi', 'waktu_siap_menit',
+            'harga_jual', 'harga_jual_online', 'deskripsi', 'waktu_siap_menit',
         ]);
         $data['kode_item']       = strtoupper($data['kode_item']);
         $this->buangKolomBelumAda($data);
@@ -487,6 +487,10 @@ class MasterProdukJualController extends Controller
     {
         if (array_key_exists('jenis_olahan_id', $data) && ! \Illuminate\Support\Facades\Schema::hasColumn('items', 'jenis_olahan_id')) {
             unset($data['jenis_olahan_id']);
+        }
+        // 4.64 — Harga Jual Online: kolom belum ada (Update Database belum jalan) = abaikan
+        if (array_key_exists('harga_jual_online', $data) && ! \Illuminate\Support\Facades\Schema::hasColumn('items', 'harga_jual_online')) {
+            unset($data['harga_jual_online']);
         }
     }
 
