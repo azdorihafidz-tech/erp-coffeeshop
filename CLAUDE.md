@@ -1700,8 +1700,7 @@ Rekomendasi takaran (belum disetujui, perlu validasi Owner):
 - [ ] Nanti (di-skip Owner): online otomatis takeaway/tanpa fee, metode bayar aplikasi + komisi, harga per aplikasi, harga online per cabang/varian, label ONLINE di struk/label cup, kanal di laporan lain
 
 ### 12.28 Keamanan Stok + Laporan Masuk & Keluar + Batal Penyesuaian (2026-12-08/09, lihat 4.65–4.66)
-- [x] Audit + rancangan (`RANCANGAN_PORTING_DIMSUM_456_457.md`) disetujui Owner, A1–A5 + B, skrip deploy + gladi 4 kondisi SEMUA OK — **belum di-commit**
-- [ ] Owner: setuju commit + push
+- [x] Audit + rancangan (`RANCANGAN_PORTING_DIMSUM_456_457.md`) disetujui Owner, A1–A5 + B, skrip deploy + gladi 4 kondisi SEMUA OK — push ke origin/main 2026-12-09 (`6fd6899`)
 - [ ] Owner, per instalasi (urutan demo → go-live → WONGKO PI):
   1. backup database;
   2. Update from Remote → Deploy HEAD Commit;
