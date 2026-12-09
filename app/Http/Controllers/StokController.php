@@ -10,6 +10,7 @@ use App\Models\Stock;
 use App\Models\StockBatch;
 use App\Models\StockMovement;
 use App\Services\StokService;
+use App\Support\CabangLaporan;
 use Illuminate\Http\Request;
 
 class StokController extends Controller
@@ -100,6 +101,8 @@ class StokController extends Controller
         if ($request->filled('item_id') && $request->filled('lokasi_id')) {
             $item   = Item::findOrFail($request->item_id);
             $lokasi = Cabang::findOrFail($request->lokasi_id);
+            // Porting dimsum 4.56: kartu stok hanya untuk lokasi yang boleh diakses user.
+            abort_unless(CabangLaporan::bolehAkses((int) $lokasi->id), 403);
 
             $query = StockMovement::with(['user','lokasiAsal','lokasiTujuan'])
                 ->where('item_id', $request->item_id)
@@ -147,6 +150,9 @@ class StokController extends Controller
      */
     public function adjustmentStore(AdjustmentStokRequest $request)
     {
+        // Porting dimsum 4.56 (temuan T1): dulu lokasi mana pun bisa dikoreksi lewat form.
+        abort_unless(CabangLaporan::bolehAkses((int) $request->lokasi_id), 403);
+
         try {
             $batchDistribusi = null;
             if ($request->mode_distribusi === 'manual' && $request->has('batch_distribusi')) {
@@ -246,10 +252,17 @@ class StokController extends Controller
      */
     public function apiQty(Request $request)
     {
+        $user = auth()->user();
+        // Porting dimsum 4.56 (temuan T2): dulu siapa pun yang login bisa melihat stok
+        // & harga beli lokasi mana pun. Sekarang: punya izin stok, dan lokasi miliknya —
+        // kecuali pemegang Transfer Stok (form transfer menampilkan stok lokasi asal mana pun).
+        abort_unless($user->can('stok.view') || $user->can('stok.adjustment') || $user->can('stok.transfer'), 403);
+
         $request->validate([
             'item_id'   => 'required|exists:items,id',
             'lokasi_id' => 'required|exists:cabangs,id',
         ]);
+        abort_unless($user->can('stok.transfer') || CabangLaporan::bolehAkses((int) $request->lokasi_id), 403);
 
         $qty    = $this->stokService->getStok((int) $request->item_id, (int) $request->lokasi_id);
         $item   = Item::find($request->item_id);
@@ -257,12 +270,17 @@ class StokController extends Controller
                     ->where('lokasi_id', $request->lokasi_id)
                     ->value('qty_minimum') ?? 0;
 
-        return response()->json([
+        $data = [
             'qty'              => (float) $qty,
             'satuan'           => $item?->satuan ?? '',
             'qty_minimum'      => (float) $min,
-            'harga_beli_terakhir' => (float) ($item?->harga_beli_terakhir ?? 0),
-        ]);
+        ];
+        // Harga beli = modal: hanya untuk yang boleh menyesuaikan stok (dipakai form Penyesuaian).
+        if ($user->can('stok.adjustment')) {
+            $data['harga_beli_terakhir'] = (float) ($item?->harga_beli_terakhir ?? 0);
+        }
+
+        return response()->json($data);
     }
 
     /**
@@ -270,10 +288,15 @@ class StokController extends Controller
      */
     public function apiBatches(Request $request)
     {
+        // Porting dimsum 4.56 (temuan T2): daftar batch berisi harga beli (modal) —
+        // hanya untuk form Penyesuaian Stok, di lokasi milik user.
+        abort_unless(auth()->user()->can('stok.adjustment'), 403);
+
         $request->validate([
             'item_id'   => 'required|exists:items,id',
             'lokasi_id' => 'required|exists:cabangs,id',
         ]);
+        abort_unless(CabangLaporan::bolehAkses((int) $request->lokasi_id), 403);
 
         $batches = StockBatch::where('item_id', $request->item_id)
             ->where('lokasi_id', $request->lokasi_id)

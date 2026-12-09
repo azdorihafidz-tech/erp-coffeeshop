@@ -162,6 +162,8 @@ class StockTransferController extends Controller
 
         try {
             DB::transaction(function () use ($stockTransfer) {
+                // Porting dimsum 4.56: status dibaca ulang dengan kunci (tombol tertekan dua kali).
+                $this->kunciStatus($stockTransfer, [StatusTransfer::Draft], 'Transfer ini sudah dikirim atau dibatalkan sebelumnya.');
                 $this->stokService->prosesKirimTransfer($stockTransfer);
                 $stockTransfer->update([
                     'status'        => StatusTransfer::Dikirim,
@@ -203,15 +205,34 @@ class StockTransferController extends Controller
 
         try {
             DB::transaction(function () use ($request, $stockTransfer) {
-                // Update qty_terima di setiap item
+                // Porting dimsum 4.56: status dibaca ulang dengan kunci, dan isian = JUMLAH TOTAL
+                // yang sudah sampai. Yang masuk ke stok hanya tambahannya dibanding Terima
+                // sebelumnya (dulu Terima kedua menambah ulang seluruh jumlah → stok dobel).
+                $this->kunciStatus($stockTransfer, [StatusTransfer::Dikirim, StatusTransfer::DiterimaSebagian],
+                    'Transfer ini sudah diterima penuh atau dibatalkan. Muat ulang halaman.');
+                $stockTransfer->load('items.item');
+
+                $tambah = [];
                 foreach ($stockTransfer->items as $item) {
-                    $qty = (float) ($request->qty_terima[$item->id] ?? 0);
+                    $sebelum = (float) ($item->qty_terima ?? 0);
+                    $kirim   = (float) $item->qty_kirim;
+                    $qty     = (float) ($request->qty_terima[$item->id] ?? $sebelum);
+                    $nama    = $item->item?->nama_item ?? "barang #{$item->item_id}";
+
+                    if ($qty > $kirim + 0.0005) {
+                        throw new \Exception("Jumlah diterima {$nama} (" . fmt_qty($qty) . ") melebihi jumlah dikirim (" . fmt_qty($kirim) . ').');
+                    }
+                    if ($qty < $sebelum - 0.0005) {
+                        throw new \Exception("Jumlah diterima {$nama} tidak boleh kurang dari yang sudah diterima sebelumnya (" . fmt_qty($sebelum) . ').');
+                    }
+
+                    $tambah[$item->id] = round(max(0, $qty - $sebelum), 3);
                     $item->update(['qty_terima' => $qty]);
                 }
 
                 // Reload items setelah update
                 $stockTransfer->load('items');
-                $this->stokService->prosesTerimaTransfer($stockTransfer);
+                $this->stokService->prosesTerimaTransfer($stockTransfer, $tambah);
 
                 // Tentukan status
                 $semua    = $stockTransfer->items->every(fn($i) => $i->qty_terima >= $i->qty_kirim);
@@ -256,17 +277,29 @@ class StockTransferController extends Controller
             return back()->with('error', 'Hanya transfer berstatus Draft atau Dikirim yang bisa dibatalkan.');
         }
 
+        $stokDikembalikan = false;
         try {
-            DB::transaction(function () use ($request, $stockTransfer) {
-                // Jika sudah dikirim, kembalikan stok ke lokasi asal
+            DB::transaction(function () use ($request, $stockTransfer, &$stokDikembalikan) {
+                // Porting dimsum 4.56: status dibaca ulang dengan kunci (dulu batal dua kali
+                // mengembalikan stok asal dua kali).
+                $this->kunciStatus($stockTransfer, [StatusTransfer::Draft, StatusTransfer::Dikirim],
+                    'Transfer ini sudah dibatalkan atau diterima. Muat ulang halaman.');
+
+                // Jika sudah dikirim, kembalikan stok ke lokasi asal.
+                // Temuan T4: dulu tanpa referensi & tanpa harga → kartu stok tidak bisa
+                // ditelusuri ke transfernya dan stok kembali tanpa batch (nilai 0).
                 if ($stockTransfer->status === StatusTransfer::Dikirim) {
-                    $stockTransfer->load('items');
+                    $stokDikembalikan = true;
+                    $stockTransfer->load('items.item');
                     foreach ($stockTransfer->items as $item) {
                         $this->stokService->masuk(
                             $item->item_id,
                             $stockTransfer->dari_lokasi_id,
                             $item->qty_kirim,
-                            "Pembatalan transfer #{$stockTransfer->nomor_transfer} — stok dikembalikan"
+                            "Pembatalan transfer #{$stockTransfer->nomor_transfer} — stok dikembalikan",
+                            'stock_transfer',
+                            $stockTransfer->id,
+                            (float) ($item->item?->harga_beli_terakhir ?? 0)
                         );
                     }
                 }
@@ -283,7 +316,7 @@ class StockTransferController extends Controller
 
             return redirect()->route('stock-transfer.show', $stockTransfer)
                 ->with('success', "Transfer {$stockTransfer->nomor_transfer} dibatalkan." .
-                    ($stockTransfer->status === StatusTransfer::Dikirim ? ' Stok lokasi asal telah dikembalikan.' : ''));
+                    ($stokDikembalikan ? ' Stok lokasi asal telah dikembalikan.' : ''));
         } catch (\Exception $e) {
             return back()->with('error', $e->getMessage());
         }
@@ -306,5 +339,22 @@ class StockTransferController extends Controller
 
         return redirect()->route('stock-transfer.index')
             ->with('success', "Transfer {$nomor} berhasil dihapus.");
+    }
+
+    /**
+     * Porting dimsum 4.56 — kunci baris transfer, baca ulang statusnya, dan tolak kalau
+     * sudah tidak sesuai (permintaan kedua dari tombol yang tertekan dua kali).
+     * Status terbaru ditulis ke model supaya langkah berikutnya memakai nilai yang benar.
+     *
+     * @param StatusTransfer[] $boleh
+     */
+    private function kunciStatus(StockTransfer $transfer, array $boleh, string $pesan): void
+    {
+        $status = DB::table('stock_transfers')->where('id', $transfer->id)->lockForUpdate()->value('status');
+        $transfer->setRawAttributes(array_merge($transfer->getAttributes(), ['status' => $status]), true);
+
+        if (! in_array($status, array_map(fn ($s) => $s->value, $boleh), true)) {
+            throw new \Exception($pesan);
+        }
     }
 }

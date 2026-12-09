@@ -633,14 +633,24 @@ class PenjualanService
         }
 
         DB::transaction(function () use ($order) {
-            if ($order->status === StatusOrder::Selesai) {
+            // Porting dimsum 4.56: status dibaca ulang dengan kunci baris. Dulu tombol
+            // Batalkan yang tertekan dua kali (dua permintaan bersamaan) sama-sama melihat
+            // status Selesai → stok, batch & kas dikembalikan dua kali.
+            $statusKini = $this->statusOrderTerkunci($order);
+            if ($statusKini === StatusOrder::Dibatalkan->value) {
+                throw new \Exception('Order ini sudah dibatalkan sebelumnya.');
+            }
+
+            if ($statusKini === StatusOrder::Selesai->value) {
                 // Gunakan StockMovement sebagai source of truth:
                 // hanya kembalikan stok yang BENAR-BENAR pernah dikurangi saat order dibuat.
-                // Ini mencegah stok dikembalikan 2x (jika batalkan dipanggil ulang)
-                // dan mencegah stok dikembalikan untuk item jasa_giling yang tidak pernah dikurangi.
+                // Potongan "Kembalikan Order" (order yang pernah dibatalkan lalu
+                // dikembalikan) TIDAK ikut — itu potongan ulang dari stok yang sama;
+                // dulu ikut sehingga pembatalan kedua mengembalikan stok dua kali.
                 $keluarMovements = StockMovement::where('referensi_type', 'order')
                     ->where('referensi_id', $order->id)
                     ->where('tipe', TipeStockMovement::Keluar->value)
+                    ->where(fn ($q) => $q->whereNull('catatan')->orWhere('catatan', 'not like', 'Kembalikan Order %'))
                     ->orderBy('id')
                     ->get();
 
@@ -731,11 +741,25 @@ class PenjualanService
         }
 
         DB::transaction(function () use ($order) {
-            // LANGKAH 1: Pre-validasi stok sebelum ubah apapun
+            // Porting dimsum 4.56: status dibaca ulang dengan kunci baris (tombol tertekan dua kali).
+            if ($this->statusOrderTerkunci($order) !== StatusOrder::Dibatalkan->value) {
+                throw new \Exception('Order ini tidak berstatus Dibatalkan lagi (mungkin sudah dikembalikan). Muat ulang halaman.');
+            }
+
+            // LANGKAH 1: Pre-validasi stok sebelum ubah apapun.
+            // Hanya pengembalian stok dari pembatalan TERAKHIR (sesudah "Kembalikan Order"
+            // terakhir) — dulu semua putaran ikut, sehingga batal → kembalikan → batal →
+            // kembalikan memotong stok dua kali.
+            $kembalikanTerakhir = (int) StockMovement::where('referensi_type', 'order')
+                ->where('referensi_id', $order->id)
+                ->where('tipe', TipeStockMovement::Keluar->value)
+                ->where('catatan', 'like', 'Kembalikan Order %')
+                ->max('id');
             $pembatalanMovements = StockMovement::where('referensi_type', 'order')
                 ->where('referensi_id', $order->id)
                 ->where('tipe', TipeStockMovement::Masuk->value)
                 ->where('catatan', 'like', 'Pembatalan Order %')
+                ->where('id', '>', $kembalikanTerakhir)
                 ->get();
 
             foreach ($pembatalanMovements as $m) {
@@ -786,6 +810,14 @@ class PenjualanService
 
             $this->catatPembelianInternalOutlet($order->fresh(['items']));
         });
+    }
+
+    /** Status order terkini dengan kunci baris (dipanggil di dalam DB::transaction). */
+    private function statusOrderTerkunci(Order $order): ?string
+    {
+        $status = DB::table('orders')->where('id', $order->id)->lockForUpdate()->value('status');
+
+        return $status === null ? null : (string) $status;
     }
 
     private function isPenjualanInternal(Order $order): bool
@@ -866,9 +898,15 @@ class PenjualanService
             return;
         }
 
+        // Porting dimsum 4.56: hanya stok masuk sejak pembatalan terakhir — order yang
+        // pernah dibatalkan lalu dikembalikan punya beberapa putaran stok masuk.
+        $batalTerakhir = (int) StockMovement::where('referensi_type', 'internal_purchase_from_roastery_cancel')
+            ->where('referensi_id', $order->id)
+            ->max('id');
         $masuk = StockMovement::where('referensi_type', 'internal_purchase_from_roastery')
             ->where('referensi_id', $order->id)
             ->where('tipe', TipeStockMovement::Masuk->value)
+            ->where('id', '>', $batalTerakhir)
             ->get();
 
         foreach ($masuk as $m) {
@@ -1064,6 +1102,9 @@ class PenjualanService
                 'kas_id'          => $kasPenjualId,
                 'tipe_pembayaran' => TipePembayaran::Tunai,
             ]);
+
+            // Porting dimsum 4.55 — Laporan Bahan Baku Gudang/Roastery (sinkron dengan Laporan Transaksi per cabang)
+            app(BahanTerpakaiService::class)->catatInternal($order->id);
 
             return $order->fresh(['items', 'kirimanItems.item', 'payments']);
         });

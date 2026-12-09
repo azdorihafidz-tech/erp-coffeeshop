@@ -251,8 +251,14 @@ Route::middleware(['auth', 'verified', 'cabang'])->group(function () {
     Route::get('/stok/stok-mati', [StokDashboardController::class, 'stokMati'])->name('stok.stok-mati');
     Route::get('/stok', [StokController::class, 'index'])->name('stok.index');
     Route::get('/stok/kartu', [StokController::class, 'kartu'])->name('stok.kartu');
+    // 4.65 (porting dimsum 4.56) — Laporan Masuk & Keluar Stok (izin dicek di controller)
+    Route::get('/stok/laporan-masuk-keluar', [\App\Http\Controllers\LaporanMutasiStokController::class, 'index'])->name('stok.laporan-mutasi');
     Route::get('/stok/adjustment', [StokController::class, 'adjustmentForm'])->name('stok.adjustment');
     Route::post('/stok/adjustment', [StokController::class, 'adjustmentStore'])->name('stok.adjustment.store');
+    // 4.66 (porting dimsum 4.57) — Riwayat & Batal Penyesuaian Stok (izin dicek di controller)
+    Route::get('/stok/adjustment/riwayat', [\App\Http\Controllers\PenyesuaianStokController::class, 'riwayat'])->name('stok.adjustment.riwayat');
+    Route::post('/stok/adjustment/{movement}/batal', [\App\Http\Controllers\PenyesuaianStokController::class, 'batal'])
+        ->whereNumber('movement')->name('stok.adjustment.batal');
     Route::patch('/stok/{stock}/set-minimum', [StokController::class, 'setMinimum'])
         ->name('stok.set-minimum')
         ->middleware('can:stok.minimum.set');

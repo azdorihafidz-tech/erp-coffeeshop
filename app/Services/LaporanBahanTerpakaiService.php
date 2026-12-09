@@ -15,8 +15,11 @@ use Illuminate\Support\Facades\DB;
  * saat order dibayar). Satu sumber angka untuk Penjualan → Laporan Bahan Baku
  * dan Laporan → Konsumsi Bahan & Produk (tab Bahan Baku). Murni READ.
  *
- * Order dibatalkan / dihapus / bill belum dibayar / kiriman ke cabang tidak
- * dihitung (sama dengan laporan Penjualan lainnya). Bahan dikelompokkan per
+ * Order dibatalkan / dihapus / bill belum dibayar tidak dihitung. Kirim ke Cabang
+ * (customer_type internal, termasuk koreksi Retur Cabang & Internal Roastery) dihitung kalau
+ * yang dibuka satu cabang dan dikeluarkan di "Semua Cabang" — persis Laporan Transaksi/Produk/
+ * Kategori (porting dimsum 4.55; dulu selalu dikeluarkan → Laporan Bahan Baku Gudang tidak
+ * sinkron). Bahan dikelompokkan per
  * barang (item_id) — di coffeeshop 1 barang dipakai semua cabang (beda dengan
  * dimsum yang memecah barang per cabang dan mengelompokkan per Kode Item).
  */
@@ -55,7 +58,9 @@ class LaporanBahanTerpakaiService
             ->whereNotIn('orders.status', Order::STATUS_TIDAK_DIHITUNG)
             ->whereBetween('orders.tanggal_order', [$dari->toDateString(), $sampai->toDateString()])
             ->when($cabangId, fn ($w) => $w->where('orders.cabang_id', $cabangId));
-        Lt::tanpaInternal($q);
+        if (! $cabangId) {
+            Lt::tanpaInternal($q);
+        }
 
         if (! empty($filter['jenis'])) {
             $q->where('i.tipe', $filter['jenis']);

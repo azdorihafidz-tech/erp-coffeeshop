@@ -40,7 +40,7 @@ MD,
         'ringkasan' => 'Jumlah stok setiap barang per lokasi, kartu stok (riwayat keluar-masuk), atur Qty Minimum, dan reset stok.',
         'izin' => ['stok.view'],
         'route_names' => ['stok.index', 'stok.kartu'],
-        'terkait' => ['penyesuaian-stok', 'stok-opname', 'dashboard-stok', 'bahan-baku', 'cara-menambah-stok', 'cara-mengurangi-stok'],
+        'terkait' => ['penyesuaian-stok', 'stok-opname', 'dashboard-stok', 'laporan-masuk-keluar-stok', 'bahan-baku', 'cara-menambah-stok', 'cara-mengurangi-stok'],
         'kata_kunci' => 'stok barang jumlah stok sisa stok kartu stok riwayat stok qty minimum batas minimum reset stok',
         'konten' => <<<'MD'
 ## Fungsi
@@ -67,43 +67,113 @@ MD,
     ],
 
     [
-        'slug' => 'penyesuaian-stok', 'judul' => 'Penyesuaian Stok', 'kelompok' => 'Stok & Gudang', 'urutan' => 25,
-        'letak' => 'Stok & Gudang → Stok Barang → tombol Penyesuaian Stok',
-        'ringkasan' => 'Menyamakan stok di sistem dengan hasil hitung fisik untuk satu barang. Selisihnya dicatat dengan alasan; rusak/hilang dicatat sebagai beban.',
-        'izin' => ['stok.adjustment'],
-        'route_names' => ['stok.adjustment', 'stok.adjustment.*'],
-        'terkait' => ['stok-opname', 'stok-barang', 'pemakaian-perlengkapan', 'cara-menambah-stok', 'cara-mengurangi-stok'],
-        'kata_kunci' => 'penyesuaian stok adjustment hitung fisik selisih stok rusak hilang susut kadaluarsa koreksi stok stok awal',
+        'slug' => 'laporan-masuk-keluar-stok', 'judul' => 'Laporan Masuk & Keluar Stok', 'kelompok' => 'Stok & Gudang', 'urutan' => 22,
+        'letak' => 'Stok & Gudang → Laporan Masuk & Keluar',
+        'ringkasan' => 'Dua tab: Barang Masuk (per sumber — pembelian & beli buah kopi, kiriman Gudang/Roastery, transfer, retur, produksi, olahan Roastery, penyesuaian — dengan dokumennya) dan Rekap Stok (Stok Awal + Masuk − Keluar = Stok Akhir, dicocokkan dengan Stok Barang).',
+        'izin' => ['stok.laporan_mutasi.view'],
+        'route_names' => ['stok.laporan-mutasi'],
+        'terkait' => ['stok-barang', 'laporan-stok', 'laporan-bahan-kasir', 'purchase-order', 'roastery-dashboard', 'cara-cek-barang-masuk-keluar'],
+        'kata_kunci' => 'barang masuk stok masuk total masuk pembelian masuk beli buah kopi kiriman masuk transfer masuk retur masuk hasil produksi olahan roastery processing roasting grinding packing rekap stok mutasi stok stok awal stok akhir barang keluar total keluar selisih stok kartu stok cocok',
         'konten' => <<<'MD'
 ## Fungsi
-Mengisi **jumlah stok fisik** satu barang, lalu sistem menghitung selisihnya dengan stok di sistem dan mencatatnya.
+Melihat **barang yang masuk** ke lokasi dan **rekap stok** dalam satu periode. Pasangan dari **Laporan Bahan Baku** (menu Penjualan) yang menghitung bahan yang keluar karena penjualan. Dua tab terpisah:
+
+| Tab | Isi |
+|---|---|
+| **Barang Masuk** | Per barang, kolom per sumber: Pembelian (PO + Beli Buah Kopi), Kiriman dari Gudang (Gudang/Roastery), Transfer Masuk, Retur dari Cabang, Hasil Produksi, Hasil Olahan Roastery, Penyesuaian & Opname. Kotak di atas = ringkasan per sumber (klik untuk menyaring). **N dokumen** = rincian per PO / beli buah / kiriman / transfer / retur / produksi / batch Roastery / opname (nomornya bisa diklik) |
+| **Rekap Stok** | **Stok Awal + Masuk − Keluar = Stok Akhir** per barang. Keluar: Penjualan, Kirim ke Cabang, Transfer Keluar, Retur ke Gudang, Bahan Produksi, Bahan Olahan Roastery, Pemakaian Perlengkapan, Penyesuaian & Opname. Kolom yang kosong di periode itu tidak ditampilkan. Periode sampai hari ini → dibandingkan dengan **Stok Barang** (baris merah = beda) |
 
 ## Supaya menu ini muncul & bisa dipakai
-- Centangan **Penyesuaian Stok**.
-- Pilih lokasi di pojok kanan atas. Barang yang bisa dipilih: semua barang aktif.
-- Kalau barang punya **Unit Beli** (pack/dus/karton), jumlah fisik bisa diisi per pack — otomatis diubah ke satuan pakai.
+- Centangan **Laporan Masuk & Keluar Stok** di Role & Hak Akses. Saat pertama dipasang (Update Database), otomatis dicentang untuk role yang punya **Lihat Laporan** (izin Laporan → Stok), ditambah Admin Pusat, Admin Gudang, Manajer Cabang.
+- Cabang mengikuti pilihan di pojok kanan atas. Role cabang hanya melihat cabangnya sendiri; akun tanpa cabang melihat laporan kosong. **Semua Cabang** hanya untuk Owner, Admin Pusat, dan Tim IT.
+- **Nilai (Rupiah)** hanya tampil untuk centangan **Lihat Keuntungan di Laporan Penjualan**.
+- Semua angka dari **Kartu Stok**, jadi otomatis terisi dari PO / Beli Buah Kopi diterima, kiriman/transfer diterima, retur, produksi, proses Roastery, penjualan, penyesuaian, pemakaian perlengkapan, dan opname.
+- Termasuk paket modul **Stok**.
 
-## Alasan & akibatnya ke keuangan
-| Alasan | Stok | Catatan keuangan |
-|---|---|---|
-| Susut, Rusak/Kadaluarsa, Hilang/Dicuri | Naik/turun sesuai selisih | Selisih turun → **Beban Kerugian Stok**; selisih naik → **Koreksi Stok Masuk**. Tanpa kas (saldo kas tidak berubah), tapi masuk laporan keuangan |
-| Salah Hitung, Audit | Naik/turun | Selisih **turun** → **Selisih Persediaan** (tanpa kas, masuk Laba Rugi Formal). Selisih **naik** tidak dicatat ke keuangan |
-| Lainnya | Naik/turun | Hanya dicatat kalau "Catat sebagai biaya rugi" dicentang |
+## Cara menghitung
+- **Pembatalan bukan barang masuk.** Penjualan/kiriman/transfer/retur/produksi/processing Roastery yang dibatalkan **mengurangi kolom keluarnya** pada tanggal dibatalkan (bisa minus kalau pembatalannya lebih banyak).
+- Kolom **Penjualan** dicatat saat stok dipotong (dibayar), pembatalan saat dibatalkan → bisa sedikit berbeda dengan **Laporan Bahan Baku** kalau penjualan bulan lalu dibatalkan bulan ini.
+- Gudang & Roastery: barang yang keluar ke cabang ada di **Kirim ke Cabang** / **Transfer Keluar**, bukan Penjualan. Semua Cabang: Kiriman, Transfer, dan Retur tetap tampil di kolomnya (perpindahan antar lokasi sendiri).
+- Roastery: buah kopi yang diolah, green bean yang di-roasting, biji yang digiling/dikemas ada di **Bahan Olahan Roastery**; hasilnya di **Hasil Olahan Roastery**.
+- Nilai barang masuk = harga modal saat masuk (Pembelian = harga PO / harga beli buah, Kiriman = harga kirim Gudang/Roastery, Transfer = **Harga Beli Terakhir** barang saat diterima, Hasil Olahan Roastery & Produksi = modal batch, Retur tanpa uang kembali = Rp 0). Penyesuaian & Stok Awal tanpa harga memakai Harga Beli Terakhir. Nilai stok akhir = FIFO sisa batch sekarang.
+- Satu baris per barang (barang berlaku untuk semua cabang). Barang yang sudah dihapus tetap tampil kalau punya pergerakan; sisanya ditandai **barang dihapus** (bukan "beda").
 
-- **Stok turun** — batch tertua dipotong dulu (FIFO), atau pilih batch sendiri.
-- **Stok naik** — dibuat batch baru dengan harga: harga yang diisi sendiri, atau **Harga Beli Terakhir** barang. Bisa juga menambah ke batch yang sudah ada.
-- Barang yang sedang ada di **Stok Opname** yang belum selesai di lokasi itu **tidak bisa** disesuaikan di sini (juga Reset) — selesaikan/batalkan opname itu dulu.
-
-## Wajib
-- Pilih alasan yang benar — alasan menentukan apakah selisih jadi beban/pemasukan di laporan.
-- Untuk **stok awal** saat mulai pakai aplikasi: isi harga (atau isi Harga Beli Terakhir di Bahan Baku dulu), supaya modal (HPP) penjualan tidak 0.
+## Apa yang terjadi kalau tombol diklik
+| Tombol | Stok | Kas | Laporan |
+|---|---|---|---|
+| Periode / jenis / sumber / cari / Hanya yang berbeda | — | — | Hanya mengubah tampilan |
+| N dokumen / N cabang | — | — | Membuka rincian |
+| Ikon buku di Stok Akhir | — | — | Membuka Kartu Stok barang itu |
+| Export Excel / PDF | — | — | Mengunduh tab yang sedang dibuka |
 
 ## Jangan
-- Untuk hitung fisik rutin (akhir bulan) pakai **Stok Opname**: ada hitung buta, rincian penyebab, foto, persetujuan, dan berita acara.
-- Jangan pakai Penyesuaian untuk barang yang dipakai sehari-hari (gas, sabun) — pakai **Pemakaian Perlengkapan**.
-- Jangan pakai Penyesuaian untuk memindahkan barang ke lokasi lain — pakai **Transfer Stok**.
+- Jangan memperbaiki barang bertanda **beda** dengan Penyesuaian Stok sebelum dicek Tim IT — penyebabnya biasanya data lama (misalnya stok awal yang dulu diisi tanpa kartu stok), dan Penyesuaian akan mencatat beban/selisih yang tidak benar.
+- Jangan menjumlahkan angka antar barang yang satuannya berbeda.
+
+## Menu yang mirip & bedanya
+- **Stok Barang / Kartu Stok** — sisa stok sekarang dan riwayat satu barang baris per baris. Laporan ini = totalnya per periode.
+- **Penjualan → Laporan Bahan Baku** — bahan yang keluar karena penjualan (dari komposisi), dengan produk yang memakainya.
+- **Laporan → Stok (Pergerakan)** — daftar semua gerakan baris per baris tanpa rekap per sumber.
+- **Laporan Produksi** — hasil produksi vs rencana (susut) dan bahan yang dipakai untuk produksi.
+- **Roastery → Dashboard** — hasil (yield), susut, dan biaya proses biji kopi.
 MD,
     ],
+
+    [
+        'slug' => 'penyesuaian-stok', 'judul' => 'Penyesuaian Stok', 'kelompok' => 'Stok & Gudang', 'urutan' => 25,
+        'letak' => 'Stok & Gudang → Stok Barang → tombol Penyesuaian Stok (tombol Riwayat & Batalkan di pojok kanan atas)',
+        'ringkasan' => 'Menyamakan stok di sistem dengan hasil hitung fisik untuk satu barang. Selisih turun dicatat sebagai beban tanpa kas (saldo kas tidak berubah). Penyesuaian yang salah input bisa dibatalkan lewat Riwayat & Batalkan.',
+        'izin' => ['stok.adjustment', 'stok.adjustment.batal'],
+        'route_names' => ['stok.adjustment', 'stok.adjustment.*'],
+        'terkait' => ['stok-opname', 'stok-barang', 'pemakaian-perlengkapan', 'cara-menambah-stok', 'cara-mengurangi-stok', 'laporan-masuk-keluar-stok'],
+        'kata_kunci' => 'penyesuaian stok adjustment hitung fisik selisih stok rusak hilang susut kadaluarsa koreksi stok stok awal batal penyesuaian batalkan adjustment salah input salah ketik kas berkurang selisih persediaan riwayat penyesuaian',
+        'konten' => <<<'MD'
+## Fungsi
+Mengisi **jumlah stok fisik** satu barang, lalu sistem menghitung selisihnya dengan stok di sistem dan mencatatnya. Penyesuaian yang salah input bisa **dibatalkan** di halaman **Riwayat & Batalkan**, lalu disesuaikan ulang.
+
+## Supaya menu ini muncul & bisa dipakai
+- Centangan **Penyesuaian Stok** (membuat penyesuaian & membuka Riwayat).
+- Tombol **Batalkan** di Riwayat: centangan **Batalkan Penyesuaian Stok** (bawaan: Admin Pusat; Owner selalu boleh). Hanya penyesuaian di cabang yang boleh Anda akses.
+- Pilih lokasi di pojok kanan atas. Barang yang bisa dipilih: semua barang aktif. Riwayat ikut cabang itu (Semua Cabang hanya untuk role akses semua cabang; role cabang selalu cabangnya sendiri).
+- Kalau barang punya **Unit Beli** (pack/dus/karton), jumlah fisik bisa diisi per pack — otomatis diubah ke satuan pakai.
+
+## Alur
+Penyesuaian Stok → pilih lokasi & barang → isi stok fisik → pilih alasan → **Preview & Simpan** → **Konfirmasi**.
+Salah input → **Riwayat & Batalkan** → cari penyesuaiannya → **Batalkan** (isi alasan) → **Sesuaikan ulang** dengan jumlah & alasan yang benar.
+
+## Apa yang terjadi kalau tombol diklik
+| Tombol | Stok | Keuangan (Kas & Transaksi, Laba Rugi) | Saldo kas |
+|---|---|---|---|
+| Simpan — stok **turun**, alasan Susut/Rusak/Hilang | Berkurang, batch tertua dipotong dulu (FIFO) atau batch pilihan | Pengeluaran **Beban Kerugian Stok**, tanpa kas | Tidak berubah |
+| Simpan — stok **turun**, alasan Salah Hitung/Audit | Berkurang (FIFO) | Pengeluaran **Selisih Persediaan**, tanpa kas | Tidak berubah |
+| Simpan — stok **naik**, alasan Susut/Rusak/Hilang | Bertambah, batch baru (harga diisi / Harga Beli Terakhir) atau ke batch yang ada | Pemasukan **Koreksi Stok Masuk**, tanpa kas | Tidak berubah |
+| Simpan — stok **naik**, alasan Salah Hitung/Audit | Bertambah | Tidak dicatat | Tidak berubah |
+| Simpan — alasan Lainnya | Naik/turun | Hanya kalau "Catat sebagai biaya rugi" dicentang | Tidak berubah |
+| **Batalkan** penyesuaian turun | Kembali sebanyak selisihnya, batch dengan harga pokok yang sama | Transaksinya **dihapus** dari Kas & Transaksi dan Laba Rugi | Tidak berubah |
+| **Batalkan** penyesuaian naik | Dikurangi sebanyak selisihnya (dari batch penyesuaian itu dulu) | Transaksinya (kalau ada) **dihapus** | Tidak berubah |
+
+- Kartu Stok **tidak dihapus**: baris aslinya bertanda **Dibatalkan**, lalu ada baris **Batal penyesuaian** sebagai pembaliknya. Di Laporan Masuk & Keluar Stok, penyesuaian dan pembatalannya saling meniadakan di kolom **Penyesuaian & Opname** (pembatalan dihitung pada tanggal dibatalkan).
+- Batal hanya membalik **selisihnya**, bukan mengembalikan stok ke angka lama. Kalau sesudahnya ada penyesuaian/opname lain untuk barang itu, Riwayat memberi tanda — cek Kartu Stok dulu.
+- Pengaman: kalau ada transaksi penyesuaian yang ternyata memakai kas (data lama), **Batalkan** ikut membalik uangnya — pengeluaran dikembalikan ke kas itu, pemasukan ditarik lagi. Jendela Batalkan dan kolom Kas & Transaksi di Riwayat menyebut nama kasnya.
+- Tautan **Adj.Stok** di Kas & Transaksi dan tautan **Penyesuaian** di Kartu Stok membuka penyesuaian itu langsung di Riwayat.
+- Owner/Admin Pusat dapat notifikasi saat penyesuaian dibuat; stok minimum dicek ulang.
+
+## Wajib
+- Pilih alasan yang benar — alasan menentukan apakah selisih jadi beban/pemasukan di laporan. **Salah Hitung** pun mencatat kerugian kalau stoknya turun, karena nilai barang di persediaan berkurang.
+- Untuk **stok awal** saat mulai pakai aplikasi: isi harga (atau isi Harga Beli Terakhir di Bahan Baku dulu), supaya modal (HPP) penjualan tidak 0.
+- Isi **alasan pembatalan** (minimal 5 huruf) saat membatalkan.
+
+## Jangan
+- Batal **ditolak** kalau: tanggal penyesuaian sudah masuk **Closing Periode** yang Final (minta Owner buka kunci di Keuangan → Closing Periode), barangnya sedang ada di **Stok Opname** yang berjalan, sudah pernah dibatalkan, barangnya sudah dihapus, atau (untuk penyesuaian naik) stok sekarang kurang karena sebagian sudah terpakai/terjual.
+- Penyesuaian dari **Stok Opname**, **Stok Rusak**, **Hapus Stok**, dan **Stok Awal** barang baru tidak bisa dibatalkan di sini.
+- Untuk hitung fisik rutin (akhir bulan) pakai **Stok Opname**: ada hitung buta, rincian penyebab, foto, persetujuan, dan berita acara. Barang yang sedang ada di Stok Opname yang belum selesai **tidak bisa** disesuaikan di sini (juga Hapus Stok).
+- Jangan pakai Penyesuaian untuk barang yang dipakai sehari-hari (gas, sabun) — pakai **Pemakaian Perlengkapan**.
+- Jangan pakai Penyesuaian untuk memindahkan barang ke lokasi lain atau mengganti catatan kiriman yang dobel — pakai **Transfer Stok** / perbaiki dokumen asalnya.
+
+## Menu yang mirip & bedanya
+- **Stok Opname**: hitung fisik rutin dengan rincian penyebab, foto, dan persetujuan. Penyesuaian = koreksi cepat satu barang, langsung berlaku.
+- **Hapus Stok** (Stok Barang, khusus Owner): mengosongkan stok ke 0 tanpa catatan keuangan — tidak bisa dibatalkan dari Riwayat.
+MD,    ],
 
     [
         'slug' => 'stok-opname', 'judul' => 'Stok Opname', 'kelompok' => 'Stok & Gudang', 'urutan' => 26,
@@ -261,8 +331,8 @@ Draft → **Dikirim** → **Diterima** / Diterima Sebagian, atau Dibatalkan.
 | Simpan (Draft) | — | — | — |
 | **Kirim** | Berkurang (FIFO) | — | — |
 | **Terima** | — | Bertambah; modal batch = **Harga Beli Terakhir** barang | — |
-| Terima Sebagian | — | Bertambah sesuai jumlah diterima | — |
-| **Batalkan** (Draft/Dikirim) | Kalau sudah Dikirim: kembali | — | — |
+| Terima Sebagian | — | Bertambah sesuai jumlah diterima. Isian = **jumlah total** yang sudah sampai; Terima berikutnya hanya menambah selisihnya (tidak boleh melebihi jumlah kirim, tidak boleh kurang dari yang sudah diterima) | — |
+| **Batalkan** (Draft/Dikirim) | Kalau sudah Dikirim: kembali, modal = Harga Beli Terakhir; tercatat di Kartu Stok sebagai "Pembatalan transfer" | — | — |
 
 Semua tercatat di Kartu Stok kedua lokasi. Tidak masuk laporan penjualan.
 
@@ -391,7 +461,7 @@ POS pengirim → Jenis Pembeli **Kirim ke Cabang** → pilih Cabang Tujuan → *
 | Tombol | Stok pengirim | Stok cabang | Kas | Laporan |
 |---|---|---|---|---|
 | **Kirim** (POS) | Bahan produk dipotong | — | — | Belum dihitung (status Dikirim) |
-| **Terima** | Sisa yang tidak diterima kembali | Bertambah; modal = harga kirim setelah diskon | Kas Tunai cabang **berkurang**; Kas Tunai pengirim **bertambah** | Jadi penjualan pengirim pada **tanggal Terima** |
+| **Terima** | Sisa yang tidak diterima kembali | Bertambah; modal = harga kirim setelah diskon | Kas Tunai cabang **berkurang**; Kas Tunai pengirim **bertambah** | Jadi penjualan pengirim pada **tanggal Terima** (Laporan Transaksi, Produk & Bahan Baku pengirim; tidak dihitung saat Semua Cabang) |
 | **Tolak** / Batalkan | Semua kembali | — | — | Tidak dihitung |
 
 - Yang masuk ke cabang adalah **bahan di komposisi** produk. Produk tanpa komposisi yang punya stok sendiri (mis. pack biji kopi Roastery) masuk sebagai barang itu sendiri.
@@ -430,7 +500,7 @@ Cabang buat retur (pilih alasan dan **uang kembali Ya/Tidak**) → status Menung
 | Tombol | Stok cabang | Stok pengirim | Kas |
 |---|---|---|---|
 | **Kirim Retur** (cabang) | Berkurang | — | — |
-| **Terima**, uang kembali **Ya** | — | Bertambah dengan modal asli pengirim | Kas pengirim berkurang → kas cabang bertambah. Ada order koreksi minus di pengirim (pendapatan & untung ikut turun) |
+| **Terima**, uang kembali **Ya** | — | Bertambah dengan modal asli pengirim | Kas pengirim berkurang → kas cabang bertambah. Ada order koreksi minus di pengirim (pendapatan, untung & Laporan Bahan Baku pengirim ikut turun) |
 | **Terima**, uang kembali **Tidak** | — | Bertambah dengan modal Rp0 (rugi ditanggung cabang) | — |
 | **Tolak** / Batalkan | Kembali | — | — |
 
@@ -472,7 +542,7 @@ Mendaftarkan barang yang dibeli dan disimpan stoknya. Barang di sini dipakai di 
 ## Apa yang terjadi kalau tombol diklik
 | Tombol | Akibat |
 |---|---|
-| Simpan | Barang siap dipakai; stoknya 0 sampai ada PO/Penyesuaian/Transfer |
+| Simpan | Barang siap dipakai; stoknya 0 sampai ada PO/Penyesuaian/Transfer — kecuali **Stok Awal** diisi: tercatat di Kartu Stok sebagai "Stok awal" dengan modal = Harga Beli Terakhir (hanya lokasi Anda yang bisa diisi) |
 | **Hapus** | Hanya untuk barang yang **belum dipakai**: ditolak kalau masih ada stok, dipakai di komposisi produk / Bumbu Pusat / Resep Produksi, atau ada di PO yang belum selesai (pesan menyebut alasannya). Barang masuk Data Terhapus (bisa dipulihkan); riwayat order & PO tetap |
 
 ## Wajib

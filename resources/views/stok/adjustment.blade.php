@@ -35,15 +35,26 @@
             </ol>
         </nav>
     </div>
-    <x-panduan-button slug="stok-adjustment" />
+    <div class="d-flex gap-2 flex-wrap">
+        @if(Route::has('stok.adjustment.riwayat')){{-- cache route lama sesudah git pull tidak membuat 500 --}}
+        <a href="{{ route('stok.adjustment.riwayat') }}" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-clock-history me-1"></i>Riwayat &amp; Batalkan
+        </a>
+        @endif
+        <x-panduan-button slug="stok-adjustment" />
+    </div>
 </div>
 
 <div class="alert alert-info d-flex align-items-start gap-2 mb-4" role="alert">
     <i class="bi bi-info-circle-fill flex-shrink-0 mt-1"></i>
     <div style="font-size:.87rem">
-        <strong>Tentang Adjustment Stok:</strong> Masukkan qty stok <em>fisik</em> yang seharusnya ada
-        saat ini. Sistem mencatat selisih, menyinkronkan batch FIFO, dan otomatis mencatat entri keuangan
-        (Beban Kerugian / Koreksi Stok Masuk).
+        <strong>Tentang Penyesuaian Stok:</strong> Masukkan qty stok <em>fisik</em> yang seharusnya ada
+        saat ini. Sistem mencatat selisihnya di Kartu Stok dan menyesuaikan batch FIFO.
+        Nilai barang yang <strong>berkurang</strong> dicatat sebagai pengeluaran <em>tanpa kas</em> di Laba Rugi
+        (Beban Kerugian Stok / Selisih Persediaan, sesuai alasan) — <strong>saldo kas tidak pernah berubah</strong>.
+        @if(Route::has('stok.adjustment.riwayat'))
+        Salah input? Buka <a href="{{ route('stok.adjustment.riwayat') }}">Riwayat &amp; Batalkan</a>, batalkan, lalu sesuaikan ulang.
+        @endif
     </div>
 </div>
 
@@ -527,6 +538,7 @@ function refreshUnitInfo() {
 
 // ── Update selisih & toggle sections ──────────────────────────────
 function onQtyChange() {
+    updateAlasanHint();
     refreshUnitInfo();
     if (currentStok === null) { selisihInfo.innerHTML=''; resetSections(); return; }
     const fisik = qtyFisikPakai();
@@ -644,7 +656,7 @@ function renderManualBatches() {
         manualList.innerHTML = '<div class="text-muted" style="font-size:.8rem">Tidak ada batch aktif.</div>';
         return;
     }
-    const fisik = parseFloat(qtyFisikIn.value) || 0;
+    const fisik = qtyFisikPakai() || 0;
     const total = currentStok !== null ? currentStok - fisik : 0;
 
     let html = '';
@@ -673,7 +685,7 @@ function renderManualBatches() {
 }
 
 function updateManualTotal() {
-    const fisik = parseFloat(qtyFisikIn.value) || 0;
+    const fisik = qtyFisikPakai() || 0;
     const selisih = currentStok !== null ? currentStok - fisik : 0;
     let total = 0;
     document.querySelectorAll('.manual-batch-qty').forEach(inp => { total += parseFloat(inp.value)||0; });
@@ -715,8 +727,8 @@ hargaCustomIn.addEventListener('input', function() {
 radioFifo.addEventListener('change', () => {
     fifoPreview.style.display = ''; manualSec.style.display = 'none';
     document.querySelectorAll('[name^="batch_distribusi"]').forEach(e => e.disabled = true);
-    renderFifoPreview(currentStok !== null && !isNaN(parseFloat(qtyFisikIn.value))
-        ? currentStok - parseFloat(qtyFisikIn.value) : 0);
+    renderFifoPreview(currentStok !== null && !isNaN(qtyFisikPakai())
+        ? currentStok - qtyFisikPakai() : 0);
 });
 radioManual.addEventListener('change', () => {
     fifoPreview.style.display = 'none'; manualSec.style.display = '';
@@ -732,40 +744,63 @@ radioBatchExisting.addEventListener('change', () => {
     batchIdTarget.required = true;
 });
 
-// ── Dampak keuangan per alasan (cermin StokService::adjustment()) ───
-// 'salah_hitung'/'audit' = murni koreksi data, TIDAK masuk Keuangan.
-// 'susut'/'rusak'/'hilang' = kejadian ekonomi riil, MASUK Keuangan.
-// 'lainnya' = user pilih sendiri lewat checkbox (default TIDAK masuk).
-function alasanAkanKeKeuangan() {
+// ── Dampak keuangan (cermin StokService::adjustment(), 4.52 + 4.57) ───
+// Saldo kas TIDAK PERNAH berubah karena penyesuaian stok — yang dicatat
+// adalah transaksi TANPA kas di Kas & Transaksi / Laba Rugi.
+// TURUN: susut/rusak/hilang → Beban Kerugian Stok; salah hitung/audit →
+//        Selisih Persediaan; lainnya → hanya kalau dicentang.
+// NAIK:  susut/rusak/hilang → Koreksi Stok Masuk; salah hitung/audit →
+//        tidak dicatat; lainnya → hanya kalau dicentang.
+function arahSelisih() {
+    if (currentStok === null) return 0;
+    const f = qtyFisikPakai();
+    if (isNaN(f)) return 0;
+    const s = f - currentStok;
+    return Math.abs(s) < 0.001 ? 0 : (s < 0 ? -1 : 1);
+}
+
+/** @returns {{catat: boolean, kategori: string}|null} null = belum tahu (alasan/qty kosong) */
+function dampakKeuangan(arah) {
     const v = alasanEl.value;
-    if (['susut', 'rusak', 'hilang'].includes(v)) return true;
-    if (['salah_hitung', 'audit'].includes(v)) return false;
-    if (v === 'lainnya') return !!(catatSebagaiBiaya && catatSebagaiBiaya.checked);
-    return false;
+    if (!v || !arah) return null;
+    const kategoriUmum = arah < 0 ? 'Beban Kerugian Stok' : 'Koreksi Stok Masuk';
+    if (v === 'lainnya') return { catat: !!(catatSebagaiBiaya && catatSebagaiBiaya.checked), kategori: kategoriUmum };
+    if (['susut', 'rusak', 'hilang'].includes(v)) return { catat: true, kategori: kategoriUmum };
+    // salah_hitung / audit
+    return arah < 0 ? { catat: true, kategori: 'Selisih Persediaan' } : { catat: false, kategori: '' };
+}
+
+function alasanAkanKeKeuangan() {
+    const d = dampakKeuangan(arahSelisih());
+    return !!(d && d.catat);
+}
+
+function teksDampak(d, arah) {
+    if (!d.catat) return 'Tidak dicatat di Kas & Transaksi. Saldo kas tidak berubah.';
+    return (arah < 0 ? 'Nilai barang yang berkurang dicatat sebagai pengeluaran ' : 'Nilai barang yang bertambah dicatat sebagai pemasukan ')
+        + '<em>' + d.kategori + '</em> (tanpa kas) di Kas &amp; Transaksi dan Laba Rugi. Saldo kas tidak berubah.';
 }
 
 function updateAlasanHint() {
     const v = alasanEl.value;
-    if (!v) {
-        alasanKeuanganHint.style.display = 'none';
-        catatBiayaWrap.style.display = 'none';
-        return;
-    }
-    if (['susut', 'rusak', 'hilang'].includes(v)) {
-        alasanKeuanganHint.innerHTML = '<span class="badge bg-danger-subtle text-danger"><i class="bi bi-cash-coin me-1"></i>Akan tercatat sebagai biaya rugi di Keuangan</span>';
-        alasanKeuanganHint.style.display = '';
-        catatBiayaWrap.style.display = 'none';
+    catatBiayaWrap.style.display = v === 'lainnya' ? '' : 'none';
+    if (!v) { alasanKeuanganHint.style.display = 'none'; return; }
+
+    const arah = arahSelisih();
+    const d = dampakKeuangan(arah);
+    let html;
+    if (d) {
+        const warna = !d.catat ? 'primary' : (arah < 0 ? 'danger' : 'success');
+        html = '<div class="small text-' + warna + '"><i class="bi bi-info-circle me-1"></i>' + teksDampak(d, arah) + '</div>';
     } else if (['salah_hitung', 'audit'].includes(v)) {
-        alasanKeuanganHint.innerHTML = '<span class="badge bg-primary-subtle text-primary"><i class="bi bi-info-circle me-1"></i>Cuma koreksi data, TIDAK masuk Keuangan</span>';
-        alasanKeuanganHint.style.display = '';
-        catatBiayaWrap.style.display = 'none';
-    } else if (v === 'lainnya') {
-        alasanKeuanganHint.style.display = 'none';
-        catatBiayaWrap.style.display = '';
+        html = '<div class="small text-muted"><i class="bi bi-info-circle me-1"></i>Kalau stok <strong>berkurang</strong>: dicatat sebagai pengeluaran <em>Selisih Persediaan</em> (tanpa kas). Kalau bertambah: tidak dicatat. Saldo kas tidak berubah.</div>';
+    } else if (['susut', 'rusak', 'hilang'].includes(v)) {
+        html = '<div class="small text-muted"><i class="bi bi-info-circle me-1"></i>Kalau stok berkurang: pengeluaran <em>Beban Kerugian Stok</em>; kalau bertambah: pemasukan <em>Koreksi Stok Masuk</em> — keduanya tanpa kas. Saldo kas tidak berubah.</div>';
     } else {
-        alasanKeuanganHint.style.display = 'none';
-        catatBiayaWrap.style.display = 'none';
+        html = '';
     }
+    alasanKeuanganHint.innerHTML = html;
+    alasanKeuanganHint.style.display = html ? '' : 'none';
 }
 
 // ── Event listeners ────────────────────────────────────────────────
@@ -783,7 +818,7 @@ updateAlasanHint(); // jalankan saat load (kalau ada old() value setelah validat
 function buildModalContent() {
     const lokasiNama = lokasiSel.options[lokasiSel.selectedIndex]?.text || '—';
     const itemNama   = itemSel.options[itemSel.selectedIndex]?.text || '—';
-    const fisik      = parseFloat(qtyFisikIn.value) || 0;
+    const fisik      = qtyFisikPakai() || 0; // 4.57 — ikut satuan beli (dulu dibaca mentah)
     const selisih    = currentStok !== null ? fisik - currentStok : 0;
     const alasanSel  = document.getElementById('alasan');
     const alasanTxt  = alasanSel.options[alasanSel.selectedIndex]?.text || '';
@@ -793,7 +828,9 @@ function buildModalContent() {
     let distHtml = '';
     let nilaiHtml = '';
 
-    const keKeuangan = alasanAkanKeKeuangan();
+    const dampak = dampakKeuangan(selisih < 0 ? -1 : (selisih > 0 ? 1 : 0));
+    const keKeuangan = !!(dampak && dampak.catat);
+    const teksKeuangan = dampak ? teksDampak(dampak, selisih < 0 ? -1 : 1) : '';
 
     if (selisih < 0) {
         const mode = radioManual.checked ? 'Manual' : 'FIFO Otomatis';
@@ -812,10 +849,8 @@ function buildModalContent() {
             distHtml += `<div class="mt-1 mb-2">${rows}</div>`;
             nilaiHtml = `<div class="alert ${keKeuangan ? 'alert-warning' : 'alert-info'} py-2 mb-2" style="font-size:.82rem">
                 <i class="bi bi-exclamation-triangle me-1"></i>
-                <strong>Nilai kerugian stok:</strong> ${fmtRp(total)}<br>
-                <small>${keKeuangan
-                    ? 'Akan otomatis dicatat ke Keuangan — Kategori: <em>Beban Kerugian Stok</em>'
-                    : 'TIDAK akan dicatat ke Keuangan (alasan ini murni koreksi data)'}</small>
+                <strong>Nilai barang yang berkurang:</strong> ${fmtRp(total)}<br>
+                <small>${teksKeuangan}</small>
             </div>`;
         }
     } else if (selisih > 0) {
@@ -826,10 +861,8 @@ function buildModalContent() {
         if (nilai > 0) {
             nilaiHtml = `<div class="alert ${keKeuangan ? 'alert-success' : 'alert-info'} py-2 mb-2" style="font-size:.82rem">
                 <i class="bi bi-arrow-up-circle me-1"></i>
-                <strong>Nilai koreksi masuk:</strong> ${fmtRp(nilai)}<br>
-                <small>${keKeuangan
-                    ? 'Akan otomatis dicatat ke Keuangan — Kategori: <em>Koreksi Stok Masuk</em>'
-                    : 'TIDAK akan dicatat ke Keuangan (alasan ini murni koreksi data)'}</small>
+                <strong>Nilai barang yang bertambah:</strong> ${fmtRp(nilai)}<br>
+                <small>${teksKeuangan}</small>
             </div>`;
         }
     }
@@ -858,7 +891,7 @@ btnPreview.addEventListener('click', () => {
     if (!alasanSel.value) { alasanSel.focus(); alasanSel.classList.add('is-invalid'); return; }
     alasanSel.classList.remove('is-invalid');
 
-    const fisik   = parseFloat(qtyFisikIn.value);
+    const fisik   = qtyFisikPakai();
     const selisih = currentStok !== null ? fisik - currentStok : 0;
 
     // Validasi manual mode total

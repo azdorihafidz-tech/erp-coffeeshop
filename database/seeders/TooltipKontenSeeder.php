@@ -996,7 +996,7 @@ class TooltipKontenSeeder extends Seeder
         Tooltip::updateOrCreate(['key' => 'master_bahan_baku.stok_awal'], [
             'key'     => 'master_bahan_baku.stok_awal',
             'title'   => 'Stok Awal per Outlet',
-            'content' => 'Cuma dipakai sekali saat item baru dibuat, sebagai stok mula-mula. Untuk menambah/mengurangi stok item yang sudah ada, gunakan menu Adjustment Stok, bukan edit item ini.',
+            'content' => 'Cuma dipakai sekali saat item baru dibuat, sebagai stok mula-mula. Tercatat di Kartu Stok dengan keterangan Stok awal, nilai per satuan = Harga Beli Terakhir — isi Harga Beli Terakhir dulu supaya stok ini bernilai (modal/HPP benar). Hanya lokasi Anda yang tampil. Untuk menambah/mengurangi stok item yang sudah ada, gunakan menu Penyesuaian Stok, bukan edit item ini.',
             'modul'   => 'master_bahan_baku',
             'urutan'  => 1,
             'aktif'   => true,

@@ -31,13 +31,13 @@
     :sampai="$sampai->toDateString()"
     session-key="laporanstokpergerakan">
     <div class="row g-2 mb-2">
-        @if(auth()->user()->canAccessAllBranches())
+        @if(auth()->user()->canAccessAllBranches() || $cabangs->count() > 1)
         <div class="col-12 col-sm-6 col-md-3">
             <label class="form-label form-label-sm mb-1">Lokasi</label>
             <select name="lokasi_id" class="form-select form-select-sm">
-                <option value="">Semua Lokasi</option>
+                @if(auth()->user()->canAccessAllBranches())<option value="">Semua Lokasi</option>@endif
                 @foreach($cabangs as $cab)
-                <option value="{{ $cab->id }}" {{ request('lokasi_id') == $cab->id ? 'selected' : '' }}>{{ $cab->nama_cabang }}</option>
+                <option value="{{ $cab->id }}" {{ (int) $lokasiId === (int) $cab->id ? 'selected' : '' }}>{{ $cab->nama_cabang }}</option>
                 @endforeach
             </select>
         </div>

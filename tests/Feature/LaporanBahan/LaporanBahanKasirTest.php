@@ -188,7 +188,13 @@ class LaporanBahanKasirTest extends LaporanBahanTestCase
         $this->assertEqualsWithDelta(0.036, $this->baris($res, 'Biji Uji LB')['qty'], 0.0001, 'bill terbuka meja 82 belum dihitung');
     }
 
-    public function test_kirim_ke_cabang_tidak_dicatat_sebagai_pemakaian(): void
+    /**
+     * Aturan 4.65 (porting dimsum 4.55/4.56): bahan yang dikirim lewat Kirim ke Cabang dicatat
+     * sebagai "terpakai" di GUDANG PENGIRIM setelah diterima (sebelum diterima belum), dan tidak
+     * dihitung di "Semua Cabang" (barang hanya berpindah di dalam usaha). Dulu (4.63) kiriman
+     * tidak pernah dicatat.
+     */
+    public function test_kirim_ke_cabang_dicatat_di_gudang_setelah_diterima(): void
     {
         [$biji, , , $latte] = $this->siapkan();
         $gudang = $this->cabang('Gudang LB', 'gudang_pusat', ['jenis_pembeli_aktif' => true]);
@@ -204,19 +210,25 @@ class LaporanBahanKasirTest extends LaporanBahanTestCase
             'items' => [['item_id' => $paket->id, 'nama_item' => $paket->nama_item, 'qty' => 2, 'harga_satuan' => 250000, 'satuan' => 'gelas']],
         ])->assertOk()->assertJsonPath('success', true);
         $kirim = Order::where('cabang_id', $gudang->id)->latest('id')->firstOrFail();
-        $this->assertSame(0, OrderItemBahan::where('order_id', $kirim->id)->count(), 'kiriman = perpindahan barang');
+        $this->assertSame(0, OrderItemBahan::where('order_id', $kirim->id)->count(), 'belum diterima = belum dicatat');
 
         $this->actingAs($this->buatUser('kasir', $this->a->id))->post(route('kiriman.terima', $kirim), ['qty_diterima' => []])->assertSessionHas('success');
         $this->assertSame(StatusOrder::Selesai, $kirim->fresh()->status);
-        $this->assertSame(0, OrderItemBahan::where('order_id', $kirim->id)->count());
+        $this->assertSame(1, OrderItemBahan::where('order_id', $kirim->id)->count());
+        $this->assertEqualsWithDelta(2.0, (float) OrderItemBahan::where('order_id', $kirim->id)->where('item_id', $biji->id)->sum('qty'), 0.0001);
+        $this->assertEqualsWithDelta(400000.0, (float) OrderItemBahan::where('order_id', $kirim->id)->sum('nilai'), 0.01, 'modal FIFO gudang');
 
-        // Pengisian data lama juga melewati kiriman (catatan stoknya "Komposisi resep …" ber-referensi order)
+        // Pengisian data lama tidak menggandakan catatan kiriman
         app(BahanTerpakaiService::class)->isiDataLama();
-        $this->assertSame(0, OrderItemBahan::where('order_id', $kirim->id)->count());
+        $this->assertSame(1, OrderItemBahan::where('order_id', $kirim->id)->count());
         $this->assertSame(0, app(BahanTerpakaiService::class)->belumTercatat(today()->toDateString(), today()->toDateString(), $gudang->id));
 
+        $diGudang = $this->actingAs($owner)->withSession(['active_cabang_id' => $gudang->id])->get($this->url())->assertOk();
+        $this->assertEqualsWithDelta(2.0, $this->baris($diGudang, 'Biji Uji LB')['qty'], 0.0001, 'gudang pengirim');
         $semua = $this->actingAs($owner)->withSession(['active_cabang_id' => null])->get($this->url())->assertOk();
-        $this->assertNull($this->baris($semua, 'Biji Uji LB'));
+        $this->assertNull($this->baris($semua, 'Biji Uji LB'), 'Semua Cabang: perpindahan di dalam usaha tidak dihitung');
+        $diTujuan = $this->actingAs($owner)->withSession(['active_cabang_id' => $this->a->id])->get($this->url())->assertOk();
+        $this->assertNull($this->baris($diTujuan, 'Biji Uji LB'), 'cabang penerima belum memakai');
     }
 
     public function test_pencatatan_gagal_tidak_menggagalkan_transaksi_kasir(): void

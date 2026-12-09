@@ -158,7 +158,7 @@
 @push('scripts')
 <script>
 const KAS_TUJUAN_URL  = '{{ route('setoran.kas-tujuan') }}';
-const KAS_SUMMARY_URL = '/setoran/kas-summary'; // /{kasId}/{tanggal}
+const KAS_SUMMARY_URL = '{{ url('transfer-dana/kas-summary') }}'; // /{kasId}/{tanggal}
 
 function fmtRp(n) {
     return 'Rp ' + Number(n).toLocaleString('id-ID');

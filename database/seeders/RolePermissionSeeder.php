@@ -88,6 +88,8 @@ class RolePermissionSeeder extends Seeder
             'dashboard.owner.view', 'laporan.setoran_kasir.view', 'laporan.setoran_kasir.export',
             ...StokOpnameSeeder::ROLE_DEFAULTS['admin_pusat'], // Stok Opname (porting dimsum 4.52)
             LaporanBahanSeeder::IZIN, LaporanBahanSeeder::IZIN_PRODUKSI, // 4.63
+            LaporanMutasiStokSeeder::IZIN, // 4.65
+            BatalPenyesuaianSeeder::IZIN, // 4.66 — Batalkan Penyesuaian Stok (hanya Admin Pusat; Owner lewat Gate)
         ],
 
         'admin_gudang' => [
@@ -134,6 +136,7 @@ class RolePermissionSeeder extends Seeder
             'master.item_varian.view', 'master.item_varian.create', 'master.item_varian.edit', 'master.item_varian.delete',
             ...StokOpnameSeeder::ROLE_DEFAULTS['admin_gudang'], // Stok Opname (porting dimsum 4.52)
             LaporanBahanSeeder::IZIN_PRODUKSI, // 4.63
+            LaporanMutasiStokSeeder::IZIN, // 4.65
         ],
 
         'manajer_cabang' => [
@@ -189,6 +192,7 @@ class RolePermissionSeeder extends Seeder
             'closing.view', 'closing.create', 'closing.export',
             ...StokOpnameSeeder::ROLE_DEFAULTS['manajer_cabang'], // Stok Opname (porting dimsum 4.52)
             LaporanBahanSeeder::IZIN, // 4.63 — ikut Laporan Produk
+            LaporanMutasiStokSeeder::IZIN, // 4.65
         ],
 
         'kasir' => [

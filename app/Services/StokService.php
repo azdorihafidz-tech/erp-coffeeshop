@@ -136,11 +136,19 @@ class StokService
      * Proses penerimaan transfer: tambah stok tujuan + buat batch FIFO di tujuan.
      * Harga batch menggunakan harga_beli_terakhir item sebagai referensi.
      */
-    public function prosesTerimaTransfer(StockTransfer $transfer): void
+    /**
+     * @param array|null $tambahPerBaris  [id baris transfer => jumlah yang BARU diterima kali ini].
+     *                                    Null = perilaku lama (qty_terima tiap baris dianggap baru semua).
+     *                                    Porting dimsum 4.56: Terima kedua pada "Diterima Sebagian"
+     *                                    dulu menambah ulang seluruh jumlah → stok tujuan dobel.
+     */
+    public function prosesTerimaTransfer(StockTransfer $transfer, ?array $tambahPerBaris = null): void
     {
-        DB::transaction(function () use ($transfer) {
+        DB::transaction(function () use ($transfer, $tambahPerBaris) {
             foreach ($transfer->items as $item) {
-                $qtyTerima = $item->qty_terima ?? $item->qty_kirim;
+                $qtyTerima = $tambahPerBaris !== null
+                    ? (float) ($tambahPerBaris[$item->id] ?? 0)
+                    : ($item->qty_terima ?? $item->qty_kirim);
                 if ($qtyTerima <= 0) continue;
 
                 $hargaBeli = (float) (Item::find($item->item_id)?->harga_beli_terakhir ?? 0);
@@ -226,7 +234,7 @@ class StokService
                     'tipe'             => TipeStockMovement::Adjustment,
                     'catatan'          => "Koreksi turun: {$stokSaat} → {$qtyBaru}. Alasan: {$alasan}. {$catatan}",
                     'user_id'          => auth()->id(),
-                ]);
+                ] + (StockMovement::adaKolomBatal() ? ['nilai' => round($nilaiTransaksi, 2)] : []));
 
                 if ($nilaiTransaksi > 0 && $catatKeKeuangan) {
                     $kategori = $alasanSelisih
@@ -303,6 +311,9 @@ class StokService
                 }
 
                 $nilaiTransaksi = $qtyNaik * $hargaBeli;
+                if (StockMovement::adaKolomBatal()) {
+                    $movement->update(['nilai' => round($nilaiTransaksi, 2)]);
+                }
 
                 if ($nilaiTransaksi > 0 && $catatKeKeuangan) {
                     $kategori = KategoriTransaksi::firstOrCreate(
@@ -407,6 +418,191 @@ class StokService
                     rtrim(rtrim(number_format($qtyLama, 3, ',', '.'), '0'), ',') . ' ke 0'
                 );
         });
+    }
+
+    // ===================== 4.66 (porting dimsum 4.57) Batal Penyesuaian Stok =====================
+
+    /**
+     * Batalkan satu penyesuaian dari menu Penyesuaian Stok (bukan Stok Opname,
+     * Stok Rusak, Hapus Stok, atau Stok Awal), supaya bisa disesuaikan ulang dengan benar.
+     *
+     * - Kartu stok asli TIDAK dihapus: ditandai dibatalkan, lalu dibalik dengan
+     *   baris baru (tipe Penyesuaian, referensi 'batal_penyesuaian' = id aslinya).
+     * - Koreksi TURUN dibatalkan → stok kembali sebanyak selisihnya, batch baru
+     *   dengan harga pokok yang sama (nilai penyesuaian ÷ qty, tanggal batch =
+     *   tanggal penyesuaian supaya urutan FIFO-nya tidak berubah).
+     * - Koreksi NAIK dibatalkan → stok berkurang sebanyak selisihnya, diambil dari
+     *   batch penyesuaian itu dulu lalu FIFO. Ditolak kalau stok sekarang kurang.
+     * - Transaksi keuangannya (Selisih Persediaan / Beban Kerugian Stok / Koreksi
+     *   Stok Masuk — semuanya tanpa kas) dihapus permanen. Pengaman: kalau ada yang
+     *   ternyata memakai kas (data lama), uangnya ikut dibalik.
+     * - Ditolak kalau tanggal penyesuaian sudah masuk Closing Periode Final atau
+     *   barangnya sedang ada di Stok Opname yang berjalan.
+     *
+     * @return array{arah: string, qty: float, nilai: float, transaksi: array<int, string>, kas: array<int, array>, movement_id: int}
+     */
+    public function batalPenyesuaian(int $movementId, string $alasan): array
+    {
+        if (! StockMovement::adaKolomBatal()) {
+            throw new \Exception('Fitur Batal Penyesuaian belum aktif — jalankan Update Database dulu.');
+        }
+
+        return DB::transaction(function () use ($movementId, $alasan) {
+            $m = StockMovement::whereKey($movementId)->lockForUpdate()->firstOrFail();
+            $rinci = $m->isPenyesuaianManual() ? $m->rincianPenyesuaian() : null;
+
+            if (! $rinci) {
+                throw new \Exception('Hanya penyesuaian dari menu Penyesuaian Stok yang bisa dibatalkan di sini (bukan Stok Opname, Stok Rusak, Hapus Stok, atau Stok Awal).');
+            }
+            if ($m->dibatalkan_at) {
+                throw new \Exception('Penyesuaian ini sudah dibatalkan sebelumnya.');
+            }
+
+            $naik     = $rinci['arah'] === 'naik';
+            $lokasiId = (int) $m->lokasiPenyesuaian();
+            $itemId   = (int) $m->item_id;
+            $qty      = (float) $m->qty;
+            $item     = Item::withTrashed()->findOrFail($itemId);
+            if ($item->trashed()) {
+                throw new \Exception("{$item->nama_item} sudah dihapus. Pulihkan dulu di Data Terhapus kalau penyesuaiannya memang mau dibatalkan.");
+            }
+
+            app(\App\Services\ClosingLockService::class)->assertBolehUbah($lokasiId, $m->created_at, 'penyesuaian stok');
+            $this->pastikanTidakDiopname($itemId, $lokasiId);
+
+            $transaksi = TransaksiKeuangan::withTrashed()
+                ->where('referensi_type', 'stock_movement')->where('referensi_id', $m->id)->get();
+            foreach ($transaksi as $t) {
+                // Transaksinya bisa bertanggal lain dari kartu stok (mis. dibuat lewat tengah malam)
+                app(\App\Services\ClosingLockService::class)->assertBolehUbah($t->cabang_id ? (int) $t->cabang_id : null, $t->tanggal_transaksi, 'transaksi penyesuaian stok');
+            }
+            $catatanBalik = 'Batal penyesuaian ' . $m->created_at->format('d/m/Y') . " ({$rinci['label_alasan']}, "
+                . ($naik ? '+' : '−') . $this->angka($qty) . "): {$alasan}";
+
+            // Kunci baris stok dulu — cek dan ubah di bawah satu kunci.
+            Stock::withTrashed()->where('item_id', $itemId)->where('lokasi_id', $lokasiId)->lockForUpdate()->first();
+
+            if (! $naik) {
+                $nilaiTk = (float) $transaksi->whereNull('deleted_at')->sum('jumlah');
+                $nilai = $m->nilai !== null ? (float) $m->nilai
+                    : ($nilaiTk > 0 ? $nilaiTk : $qty * $this->hargaPokokRataRata($itemId, $lokasiId));
+
+                $this->updateStok($itemId, $lokasiId, $qty);
+                $balik = StockMovement::create([
+                    'item_id'          => $itemId,
+                    'lokasi_asal_id'   => null,
+                    'lokasi_tujuan_id' => $lokasiId,
+                    'qty'              => $qty,
+                    'nilai'            => round($nilai, 2),
+                    'tipe'             => TipeStockMovement::Adjustment,
+                    'referensi_type'   => 'batal_penyesuaian',
+                    'referensi_id'     => $m->id,
+                    'catatan'          => $catatanBalik,
+                    'user_id'          => auth()->id(),
+                ]);
+                StockBatch::create([
+                    'item_id'             => $itemId,
+                    'lokasi_id'           => $lokasiId,
+                    'referensi_type'      => 'batal_penyesuaian',
+                    'referensi_id'        => $m->id,
+                    'qty_awal'            => $qty,
+                    'qty_sisa'            => $qty,
+                    'harga_beli_per_unit' => $qty > 0 ? round($nilai / $qty, 2) : 0,
+                    'tanggal_masuk'       => $m->created_at->toDateString(),
+                ]);
+            } else {
+                $stokSaat = $this->getStok($itemId, $lokasiId);
+                if ($stokSaat + 0.0005 < $qty) {
+                    throw new \Exception("Stok {$item->nama_item} sekarang {$this->angka($stokSaat)} {$item->satuan}, kurang dari "
+                        . "penambahan yang mau dibatalkan ({$this->angka($qty)} {$item->satuan}) — sebagian sudah terpakai atau terjual. "
+                        . 'Koreksi dengan Penyesuaian Stok baru.');
+                }
+
+                $this->updateStok($itemId, $lokasiId, -$qty);
+                $nilai = $this->ambilBatchPenyesuaianDulu($itemId, $lokasiId, $qty, $m->id);
+                $balik = StockMovement::create([
+                    'item_id'          => $itemId,
+                    'lokasi_asal_id'   => $lokasiId,
+                    'lokasi_tujuan_id' => null,
+                    'qty'              => $qty,
+                    'nilai'            => round($nilai, 2),
+                    'tipe'             => TipeStockMovement::Adjustment,
+                    'referensi_type'   => 'batal_penyesuaian',
+                    'referensi_id'     => $m->id,
+                    'catatan'          => $catatanBalik,
+                    'user_id'          => auth()->id(),
+                ]);
+            }
+
+            // Penyesuaian dari menu ini selalu dicatat tanpa kas. Pengaman: kalau ada catatan
+            // yang ternyata memakai kas (data lama / aturan berubah), uangnya ikut dikembalikan
+            // supaya saldo kas tetap cocok dengan catatannya.
+            $nomor = [];
+            $kasBerubah = [];
+            foreach ($transaksi as $t) {
+                $nomor[] = $t->nomor_transaksi;
+                if ($t->kas_id && ! $t->trashed()) {
+                    $kas = \App\Models\Kas::withTrashed()->whereKey($t->kas_id)->lockForUpdate()->first();
+                    if ($kas) {
+                        $keluar = $t->tipe === TipeTransaksiKeuangan::Pengeluaran;
+                        $ubah   = $keluar ? (float) $t->jumlah : -(float) $t->jumlah;
+                        \App\Models\Kas::withTrashed()->whereKey($kas->id)->increment('saldo_sekarang', $ubah);
+                        $kasBerubah[] = ['kas_id' => $kas->id, 'nama' => $kas->nama_kas, 'perubahan' => $ubah];
+                    }
+                }
+                $t->forceDelete();
+            }
+
+            $m->update(['dibatalkan_at' => now(), 'dibatalkan_by' => auth()->id(), 'alasan_batal' => $alasan]);
+
+            activity('Stock')
+                ->performedOn($m)
+                ->causedBy(auth()->user())
+                ->withProperties([
+                    'item'      => $item->nama_item,
+                    'lokasi_id' => $lokasiId,
+                    'arah'      => $rinci['arah'],
+                    'qty'       => $qty,
+                    'nilai'     => round($nilai, 2),
+                    'alasan_penyesuaian' => $rinci['alasan'],
+                    'transaksi_dihapus'  => $nomor,
+                    'kas_dikembalikan'   => $kasBerubah,
+                    'alasan_batal'       => $alasan,
+                    'pembalik_id'        => $balik->id,
+                ])
+                ->log((auth()->user()?->name ?? 'User') . " membatalkan penyesuaian stok {$item->nama_item} "
+                    . $m->created_at->format('d/m/Y') . ' (' . ($naik ? '+' : '−') . $this->angka($qty) . ')');
+
+            return ['arah' => $rinci['arah'], 'qty' => $qty, 'nilai' => round($nilai, 2), 'transaksi' => $nomor,
+                'kas' => $kasBerubah, 'movement_id' => $balik->id];
+        });
+    }
+
+    /** Batal koreksi naik: ambil dari batch yang dibuat penyesuaian itu dulu, sisanya FIFO. Return nilai. */
+    private function ambilBatchPenyesuaianDulu(int $itemId, int $lokasiId, float $qty, int $movementId): float
+    {
+        $sisa  = $qty;
+        $nilai = 0.0;
+        $batch = StockBatch::where('item_id', $itemId)->where('lokasi_id', $lokasiId)
+            ->where('referensi_type', 'adjustment_masuk')->where('referensi_id', $movementId)
+            ->where('qty_sisa', '>', 0)->whereNull('deleted_at')
+            ->lockForUpdate()->first();
+        if ($batch) {
+            $ambil  = min((float) $batch->qty_sisa, $sisa);
+            $nilai += $ambil * (float) $batch->harga_beli_per_unit;
+            $batch->decrement('qty_sisa', $ambil);
+            $sisa  -= $ambil;
+        }
+        if ($sisa > 0.0005) {
+            $nilai += $this->consumeBatchesFifo($itemId, $lokasiId, $sisa);
+        }
+
+        return $nilai;
+    }
+
+    private function angka(float $n): string
+    {
+        return rtrim(rtrim(number_format($n, 3, ',', '.'), '0'), ',');
     }
 
     /**
@@ -641,9 +837,12 @@ class StokService
      */
     private function updateStok(int $itemId, int $lokasiId, float $delta): void
     {
+        // Porting dimsum 4.56: baris stok dikunci supaya dua transaksi bersamaan
+        // tidak saling menimpa jumlah stok (baca → hitung → simpan).
         $stok = Stock::withTrashed()
             ->where('item_id', $itemId)
             ->where('lokasi_id', $lokasiId)
+            ->lockForUpdate()
             ->first();
 
         if ($stok) {

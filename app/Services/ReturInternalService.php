@@ -141,6 +141,8 @@ class ReturInternalService
 
             if ($kasPengirim && $kasCabang) {
                 $koreksi = $this->buatOrderKoreksi($retur, $kasPengirim->id);
+                // Porting dimsum 4.55 — bahan pengirim di Laporan Bahan Baku ikut berkurang (baris minus)
+                app(BahanTerpakaiService::class)->catatInternal($koreksi->id);
 
                 // CERMIN transaksi aslinya dengan nilai MINUS (bukan tipe kebalikan): Laba Rugi
                 // Formal & Laporan Keuangan menjumlahkan per kategori tanpa melihat tipe, jadi

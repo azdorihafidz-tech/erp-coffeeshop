@@ -177,7 +177,12 @@ class LaporanKonsumsiBahanTest extends LaporanBahanTestCase
         $this->assertSame(1, $semua->viewData('internal')['transaksi']);
         $diRoastery = $this->actingAs($owner)->get($this->url(['tab' => 'produk', 'cabang_id' => $roastery->id]))->assertOk();
         $this->assertNotNull($this->baris($diRoastery, 'Kirim Biji Uji LB'), 'di cabang pengirimnya tetap tampil');
-        $this->assertSame(0, OrderItemBahan::where('order_id', $kirim->id)->count(), 'tab bahan: tidak ada pemakaian');
+        // Tab Bahan (aturan 4.65): bahan kiriman tercatat di Roastery pengirim, tidak di Semua Cabang
+        $this->assertSame(1, OrderItemBahan::where('order_id', $kirim->id)->count(), 'tab bahan: tercatat di pengirim');
+        $bahanSemua = $this->actingAs($owner)->get($this->url(['tab' => 'bahan']))->assertOk();
+        $this->assertNull($this->baris($bahanSemua, 'Biji Uji LB'));
+        $bahanRoastery = $this->actingAs($owner)->get($this->url(['tab' => 'bahan', 'cabang_id' => $roastery->id]))->assertOk();
+        $this->assertEqualsWithDelta(1.0, $this->baris($bahanRoastery, 'Biji Uji LB')['qty'], 0.0001);
         $this->actingAs($owner)->get(route('laporan.konsumsi-bahan.export', ['tab' => 'produk', 'format' => 'excel']))->assertOk();
     }
 

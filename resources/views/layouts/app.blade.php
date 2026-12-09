@@ -768,7 +768,7 @@
         @endcanany
 
         <!-- STOK & GUDANG -->
-        @canany(['stok.view', 'stok.request', 'stok.transfer', 'master.meja.view', 'produksi.view', 'produksi.laporan.view', 'kiriman.view', 'retur.view', 'stok_opname.view', 'stok_opname.hitung', 'stok_opname.ajukan', 'stok_opname.setujui', 'stok_opname.stok_rusak'])
+        @canany(['stok.view', 'stok.laporan_mutasi.view', 'stok.request', 'stok.transfer', 'master.meja.view', 'produksi.view', 'produksi.laporan.view', 'kiriman.view', 'retur.view', 'stok_opname.view', 'stok_opname.hitung', 'stok_opname.ajukan', 'stok_opname.setujui', 'stok_opname.stok_rusak'])
         <div class="nav-section-title">Stok & Gudang</div>
         @can('stok.view')
         <a href="{{ route('stok.dashboard') }}"
@@ -777,11 +777,21 @@
             <span>Dashboard Stok</span>
         </a>
         <a href="{{ route('stok.index') }}"
-           class="nav-link {{ request()->routeIs('stok.index','stok.kartu','stok.adjustment') ? 'active' : '' }}">
+           class="nav-link {{ request()->routeIs('stok.index','stok.kartu','stok.adjustment','stok.adjustment.*') ? 'active' : '' }}">
             <i class="bi bi-boxes"></i>
             <span>Stok Barang</span>
         </a>
         @endcan
+        {{-- 4.65 (porting dimsum 4.56) — Route::has: cache route lama sebelum Deploy tidak membuat 500 --}}
+        @if(Route::has('stok.laporan-mutasi'))
+        @can('stok.laporan_mutasi.view')
+        <a href="{{ route('stok.laporan-mutasi') }}"
+           class="nav-link {{ request()->routeIs('stok.laporan-mutasi') ? 'active' : '' }}">
+            <i class="bi bi-arrow-down-up"></i>
+            <span>Laporan Masuk &amp; Keluar</span>
+        </a>
+        @endcan
+        @endif
         @can('stok.request')
         <a href="{{ route('stock-request.index') }}"
            class="nav-link {{ request()->routeIs('stock-request.*') ? 'active' : '' }}">

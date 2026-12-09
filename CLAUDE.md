@@ -1078,6 +1078,141 @@ Permintaan Owner: produk yang sama punya 2 harga (jualan di toko vs aplikasi onl
 - **Test** `PenjualanOnlineTest` 16 (138 assertion). Suite terkait (POS harga, laporan kasir, Jenis Pembeli, Kiriman/Retur, Label Cup, Kamus, Paket, Update Database, …) 174/174. Smoke DB dev (salinan go-live, rollback): 25 halaman + export 200, charge Online kasir = harga online, Chrome headless POS kasir & owner 16/17 cek JS lulus, 0 error JS di POS/laporan/form.
 - Belum dibuat (skip Owner): laporan lain (Laba Rugi, Dashboard, Closing, Laporan Penjualan lama) tidak memisah kanal; pesanan QR yang digabung ke bill Online tetap memakai harga menu QR.
 
+### 4.65 🟡 Porting Dimsum 4.56 — Keamanan Stok, Tombol Transfer Dana, Laporan Masuk & Keluar Stok (2026-12-08)
+
+Sumber: `erp-dimsum/PORTING_DIMSUM_4.56.md` (folder dimsum hanya dibaca). Audit + rancangan: **`RANCANGAN_PORTING_DIMSUM_456_457.md`**. Owner menyetujuinya 2026-12-08:
+- P1: perbaiki T1/T2.
+- P2 opsi a: Stok Awal dicatat di kartu stok dengan modal.
+- P3: perbaiki T4.
+- P4 opsi a: kolom Roastery sendiri.
+- P5: selisih data dikoreksi Owner sendiri.
+
+Nama kelas/route/izin SAMA dengan dimsum.
+
+**A1 — Keamanan & tombol** (semua masalah dimsum ternyata ada di coffeeshop):
+- **Laporan Stok** (index/pergerakan/minimum): lokasi di `?lokasi_id=` hanya dipakai kalau user boleh mengaksesnya (`CabangLaporan`).
+- **Kartu Stok**: lokasi yang bukan milik user → 403.
+- **T1 — Simpan Penyesuaian Stok**: dulu bisa ke lokasi mana pun lewat form. Sekarang lokasi yang bukan milik user → 403.
+- **T2 — `/api/stok/qty` dan `/api/stok/batches`**:
+  - Dulu: akun mana pun yang login bisa membaca stok dan harga modal batch lokasi mana pun.
+  - `qty` sekarang: wajib izin stok (`stok.view` / `stok.adjustment` / `stok.transfer`) dan lokasi milik user. Pemegang Transfer Stok boleh lokasi lain (form transfer).
+  - Harga beli hanya untuk pemegang `stok.adjustment`.
+  - `batches` hanya untuk pemegang `stok.adjustment` di lokasi milik user.
+- **Pembatalan ganda** (dulu stok/kas bisa kembali dua kali kalau tombol tertekan dua kali; di data nyata belum terjadi):
+  - `PenjualanService::batalkan()` dan `kembalikan()` membaca ulang status order dengan kunci baris (`statusOrderTerkunci`).
+  - Potongan "Kembalikan Order" tidak ikut dikembalikan.
+  - `kembalikan()` hanya membalik pembatalan terakhir.
+  - `StokService::updateStok()` mengunci baris stok.
+  - Batal kiriman Roastery jalur lama hanya membalik stok sejak pembatalan terakhir.
+- **Transfer Stok**:
+  - Status dibaca ulang dengan kunci (`kunciStatus`).
+  - Isian Terima = **jumlah total yang sudah sampai**; yang masuk stok hanya tambahannya. Dulu Terima kedua menambah ulang seluruh jumlah sehingga stok dobel.
+  - **T4**: batal transfer yang sudah dikirim → stok kembali dengan referensi transfer dan batch bernilai Harga Beli Terakhir. Dulu tanpa referensi dan tanpa modal.
+- **T3 — Stok Awal di Tambah Bahan Baku** (opsi a):
+  - Dulu langsung menulis tabel stok: tanpa Kartu Stok, tanpa modal (HPP Rp0), untuk lokasi mana pun.
+  - Sekarang hanya lokasi milik user, tercatat di Kartu Stok "Stok awal" dengan batch bernilai Harga Beli Terakhir.
+  - Ini penyebab semua selisih Kartu Stok vs Stok Barang di data nyata.
+- **Transfer Dana**: tombol Terima/Tolak/Batal/Hapus dulu error **405** karena alamatnya masih `/setoran/…`. Sekarang dibentuk dari `route()`.
+
+**A2 — Laporan Bahan Baku Gudang/Roastery ikut kiriman** (dimsum 4.55):
+- `BahanTerpakaiService` mencatat bahan saat cabang menekan **Terima** kiriman, dan baris minus untuk order koreksi retur. Pencatatan ini tidak pernah menggagalkan Terima/retur.
+- `LaporanBahanTerpakaiService`: satu cabang = kiriman ikut dihitung; Semua Cabang = tidak (sama dengan Laporan Transaksi).
+- Data lama diisi lewat `erp:isi-bahan-terpakai`. Kiriman Roastery jalur lama diambil dari Kartu Stok order itu.
+
+**A3/A4 — Stok & Gudang → Laporan Masuk & Keluar** (`/stok/laporan-masuk-keluar`, `stok.laporan-mutasi`; `LaporanMutasiStokController/Service/Export`):
+- **Cakupan & periode**: ikut cabang di header; role cabang terkunci ke cabangnya. Bawaan bulan ini, ada Hari ini / Tahun ini / Selama ini / rentang.
+- **Tab Barang Masuk**:
+  - Satu baris per barang (`item_id`), kolom per sumber.
+  - Kolom khusus Roastery: **Hasil Olahan Roastery** dan **Bahan Olahan Roastery**. Beli Buah Kopi masuk kolom **Pembelian**.
+  - Kolom kosong disembunyikan.
+  - Rincian per dokumen.
+- **Tab Rekap Stok**:
+  - Awal + Masuk − Keluar = Akhir.
+  - Kalau periode sampai hari ini, dibandingkan dengan Stok Barang: beda = merah, ada centang "Hanya yang berbeda".
+  - Barang terhapus tidak ikut (sama dengan Stok Barang & Neraca).
+- **Aturan hitung**:
+  - Pembatalan = minus di kolom asalnya, pada tanggal dibatalkan.
+  - Transfer keluar hanya dihitung di lokasi asal.
+- **Nilai Rp**: hanya untuk pemegang `penjualan.laporan.keuntungan`; nilainya **dibuang dari data**, bukan sekadar disembunyikan.
+- **Export**: Excel asli + PDF.
+- Menu & tautan dibungkus `Route::has()`.
+
+**A5**:
+- Izin `stok.laporan_mutasi.view`: Admin Pusat, Admin Gudang, Manajer Cabang, + role pemegang `laporan.view` lewat `PERMISSION_IKUT`. Dicentang hanya saat izin pertama dibuat.
+- `LaporanMutasiStokSeeder`: izin, panduan `laporan-masuk-keluar-stok`, 4 tooltip `laporan_mutasi.*`.
+- Kamus `laporan-masuk-keluar-stok` + `cara-cek-barang-masuk-keluar`; entri stok/laporan/transfer dana diperbarui.
+- Deskripsi modul `stok` di `Paket`.
+
+**Test** `tests/Feature/Stok456/`: AksesLokasiStok 10, PembatalanGanda 5, TransferDanaTombol 3, KondisiLainA1 7, LaporanBahanKirimanSinkron 10, LaporanMutasiStok 7, LaporanMutasiStokCoffeeshop 6. `LaporanBahanKasirTest` dan `LaporanKonsumsiBahanTest` disesuaikan dengan aturan kiriman.
+
+### 4.66 🟡 Porting Dimsum 4.57 — Riwayat & Batalkan Penyesuaian Stok + Skrip Deploy (2026-12-08/09)
+
+**Fitur**:
+- Halaman **Penyesuaian Stok → Riwayat & Batalkan** (`stok.adjustment.riwayat`) dan `stok.adjustment.batal` (`PenyesuaianStokController`, `StokService::batalPenyesuaian()`).
+- **Batal penyesuaian turun**: stok kembali dengan modal yang sama.
+- **Batal penyesuaian naik**: stok dikurangi, diambil dari batch penyesuaian itu dulu. Ditolak kalau stok sekarang kurang.
+- **Transaksi keuangan**: Selisih Persediaan / Beban Kerugian / Koreksi Stok Masuk-nya dihapus. Yang memakai kas ikut dibalik (di data nyata: 0).
+- **Kartu Stok**: baris asli diberi badge **Dibatalkan** + baris pembalik `batal_penyesuaian`.
+- **Ditolak** kalau:
+  - tanggalnya masuk Closing Periode Final (`ClosingLockService`);
+  - barangnya sedang Stok Opname;
+  - sudah dibatalkan;
+  - barangnya sudah dihapus.
+- Hanya penyesuaian dari menu Penyesuaian Stok yang bisa dibatalkan. Stok Opname, Stok Rusak, dan Hapus Stok (reset) tidak bisa.
+- **Penyesuaian lama** (sebelum ada kolom `nilai`) memakai nilai transaksi keuangannya; diuji di gladi.
+
+**Teknis**:
+- **Migration** `2026_12_08_100001`: 4 kolom kosong di `stock_movements` (`nilai`, `dibatalkan_at`, `dibatalkan_by`, `alasan_batal`). `StockMovement::adaKolomBatal()` → kode aman sebelum migration.
+- Izin `stok.adjustment.batal`: bawaan Admin Pusat saja. `BatalPenyesuaianSeeder` berisi izin, panduan `stok-adjustment`, dan 3 tooltip `adjustment.*`.
+- **Form Penyesuaian**:
+  - petunjuk Salah Hitung/Audit → "Selisih Persediaan" (dulu "TIDAK masuk Keuangan");
+  - kotak konfirmasi menyebut akun yang benar;
+  - pratinjau, distribusi batch, dan konfirmasi memakai angka yang sudah dikonversi per pack.
+- **Tautan**: Kas & Transaksi "Adj. Stok" → Riwayat; Kartu Stok → Riwayat. Semua tautan route baru dibungkus `Route::has()` (cache route lama sesudah Update from Remote tidak membuat 500).
+- Test `BatalPenyesuaianStokTest` 16.
+
+**Regresi** (tanpa test RefreshDatabase):
+- Suite penuh: **68 gagal lama / 693 lulus, 0 baru** (patokan awal 68/629).
+- Uji akhir suite terkait (Stok456, LaporanBahan, UpdateDatabase, Kamus, Paket): 134/134.
+- Smoke DB dev + cek JS Chrome: 0 error.
+
+**Skrip deploy `public/deploy-stok-456-457.php`** (`?confirm=YES-STOK457&tahap=simulasi|jalankan`):
+- Menolak kalau `deploy-laporan-bahan.php` (4.63) belum dijalankan.
+- Langkah: `UpdateDatabaseService::jalankan()` → `erp:isi-bahan-terpakai` → `route:clear` + `route:cache` (dicek 3 route baru ada) → kunci (jalan kedua ditolak).
+- Laporan baca-saja:
+  - migration (+ penjelasan kalau migration 4.64 Penjualan Online ikut tertunda);
+  - centangan izin;
+  - catatan bahan lama;
+  - **Kartu Stok vs Stok Barang per cabang**;
+  - modal Laporan Transaksi vs nilai Laporan Bahan Baku per lokasi (sesudah jalankan harus COCOK);
+  - Transfer Dana menunggu;
+  - jumlah penyesuaian / Hapus Stok;
+  - jumlah data sebelum/sesudah.
+
+**Gladi** (worktree + server PHP + **cache route lama**, lewat HTTP sungguhan) — 4 kondisi, semua **SEMUA OK**:
+- **Go-live** (dump 17 Nov).
+- **WONGKO PI** (dump 17 Nov).
+- **WONGKO PI yang belum menjalankan Update Database 4.64**: 2 migration jalan sekaligus, kolom kanal dibuat, order lama Offline.
+- **Demo**:
+  - kiriman Roastery → Outlet 1 diterima lewat jalur lama: modal Roastery BERBEDA sebelum → COCOK Rp 85.412 sesudah;
+  - Transfer Dana menunggu → Terima berfungsi (dulu 405);
+  - selisih stok buatan tampil.
+
+Yang dicek di semua kondisi:
+- Sebelum deploy, halaman baru 404 (bukan 500) dan menu tersembunyi.
+- Data tidak berubah; izin tercentang sesuai rencana.
+- Penyesuaian yang dibuat sebelum deploy bisa dibatalkan sesudahnya.
+- Kasir 403; log bersih.
+
+**Temuan data (tidak diubah, Owner yang mengoreksi)**:
+- **WONGKO PI**: 3 barang Stok Barang lebih 1 dari Kartu Stok — Bubuk taro (1.000 vs 999 gram), Galon Cleo (35.098 vs 35.097 ml), Sirup monin brulee (700 vs 699 ml). Asalnya Stok Awal di form Tambah Bahan Baku (T3).
+- **Go-live**: selisih indomie goreng & TELUR (audit) ada di barang yang sudah **dihapus 19 Okt**, jadi tidak tampil dan tidak perlu dikoreksi.
+- **Hapus Stok** (go-live 3, WONGKO PI 31) tidak bisa dibatalkan lewat Riwayat.
+
+**Catatan**:
+- DB dev `erp_coffeeshop` sudah menjalankan migration 4.66 + seeder, dengan centangan bawaan yang sama dengan deploy.
+- Halaman Kamus memakai variabel CSS `--brand-*` yang tidak didefinisikan (sudah ada sebelumnya, tidak diubah).
+
 ---
 
 ## 5. STRATEGI PENGEMBANGAN
@@ -1563,6 +1698,19 @@ Rekomendasi takaran (belum disetujui, perlu validasi Owner):
 - [ ] Owner: deploy (1 migration → Update from Remote → Deploy → **Update Database**) di demo → go-live → WONGKO PI
 - [ ] NANTI, saat mulai dipakai (keputusan Owner 2026-12-07: **belum dipakai sekarang, saklar dibiarkan mati** di semua instalasi): nyalakan saklar di cabang yang jualan online, isi Harga Jual Online di produk yang harganya beda
 - [ ] Nanti (di-skip Owner): online otomatis takeaway/tanpa fee, metode bayar aplikasi + komisi, harga per aplikasi, harga online per cabang/varian, label ONLINE di struk/label cup, kanal di laporan lain
+
+### 12.28 Keamanan Stok + Laporan Masuk & Keluar + Batal Penyesuaian (2026-12-08/09, lihat 4.65–4.66)
+- [x] Audit + rancangan (`RANCANGAN_PORTING_DIMSUM_456_457.md`) disetujui Owner, A1–A5 + B, skrip deploy + gladi 4 kondisi SEMUA OK — **belum di-commit**
+- [ ] Owner: setuju commit + push
+- [ ] Owner, per instalasi (urutan demo → go-live → WONGKO PI):
+  1. backup database;
+  2. Update from Remote → Deploy HEAD Commit;
+  3. SEGERA buka `/deploy-stok-456-457.php?confirm=YES-STOK457&tahap=simulasi`, lalu `&tahap=jalankan`.
+  - Syarat: `deploy-laporan-bahan.php` (4.63) sudah dijalankan.
+  - Kalau Update Database 4.64 belum dijalankan, migration Penjualan Online ikut jalan (aman, saklar tetap mati) → TODO 12.27 deploy ikut selesai.
+- [ ] Setelah ketiganya: hapus `public/deploy-stok-456-457.php` dari repo
+- [ ] Owner WONGKO PI: koreksi 3 barang yang berbeda (Bubuk taro, Galon Cleo, Sirup monin brulee) lewat Penyesuaian Stok / Stok Opname — cek di Laporan Masuk & Keluar → Rekap Stok → "Hanya yang berbeda"
+- [ ] Owner: proses Transfer Dana yang masih menunggu (tombol sudah berfungsi)
 
 ---
 

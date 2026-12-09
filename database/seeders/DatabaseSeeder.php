@@ -44,6 +44,8 @@ class DatabaseSeeder extends Seeder
             TooltipKontenSeeder::class,     // Tooltip field-field bermakna seluruh aplikasi
             LaporanBahanSeeder::class,      // 4.63 — setelah PanduanKontenSeeder (menimpa panduan Konsumsi lama)
             StokOpnameSeeder::class,        // Porting dimsum 4.52 — akun COA opname, panduan & tooltip Stok Opname
+            LaporanMutasiStokSeeder::class, // 4.65 — Laporan Masuk & Keluar Stok (izin, panduan, tooltip)
+            BatalPenyesuaianSeeder::class, // 4.66 — Batalkan Penyesuaian Stok (izin, panduan, tooltip)
             KamusMenuSeeder::class,         // Porting dimsum 4.50 — Kamus Menu (isi dari database/seeders/kamus/*.php)
             StokTestingSeeder::class,       // Stok awal testing 6 cabang x 44 item (butuh ItemSeeder & CabangSeeder)
             MejaSeeder::class,              // Fase E1 (2026-09-23) — 50 meja testing (5 outlet x 10, butuh CabangSeeder)

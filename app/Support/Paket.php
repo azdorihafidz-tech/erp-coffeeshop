@@ -26,7 +26,7 @@ class Paket
         'meja_qr'     => ['Meja & Pesan QR', 'Master Meja, Layout Meja, Antrian Kasir (pesanan QR), Kitchen Display, halaman menu QR pelanggan', ['penjualan']],
         'antrian'     => ['Antrian Produksi', 'Cek/Kelola Antrian, Mode Produksi, Display TV', ['penjualan']],
         'loyalty'     => ['Program Loyalty', 'Program Loyalty & klaim hadiah', ['penjualan']],
-        'stok'        => ['Stok & Gudang', 'Dashboard Stok, Stok Barang, Penyesuaian, Permintaan & Transfer, Bahan Baku, Produk Jual, Semua Barang, Pemakaian Perlengkapan, Laporan Stok/Perlengkapan/Konsumsi Bahan', []],
+        'stok'        => ['Stok & Gudang', 'Dashboard Stok, Stok Barang, Laporan Masuk & Keluar, Penyesuaian (+ Riwayat & Batalkan), Permintaan & Transfer, Bahan Baku, Produk Jual, Semua Barang, Pemakaian Perlengkapan, Laporan Stok/Perlengkapan/Konsumsi Bahan', []],
         'produksi'    => ['Produksi', 'Produksi & Resep Produksi di gudang', ['stok']],
         'kiriman'     => ['Kirim ke Cabang & Retur', 'Kiriman Cabang, Retur Cabang, Jenis Pembeli di POS gudang', ['stok', 'penjualan']],
         'stok_opname' => ['Stok Opname', 'Stok Opname, Stok Rusak, Laporan Kerugian Stok, Ganti Rugi Stok (potong gaji butuh Penggajian)', ['stok']],

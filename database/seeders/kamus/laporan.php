@@ -44,7 +44,7 @@ MD,
         'ringkasan' => '3 laporan: stok saat ini per barang, riwayat pergerakan stok, dan barang di bawah stok minimum dengan rekomendasi beli.',
         'izin' => ['laporan.view'],
         'route_names' => ['laporan.stok', 'laporan.stok.*'],
-        'terkait' => ['stok-barang', 'dashboard-stok', 'purchase-order', 'laporan-kerugian-stok'],
+        'terkait' => ['stok-barang', 'dashboard-stok', 'purchase-order', 'laporan-kerugian-stok', 'laporan-masuk-keluar-stok'],
         'kata_kunci' => 'laporan stok pergerakan stok stok minimum rekomendasi beli setara pack',
         'konten' => <<<MD
 ## Fungsi
@@ -311,7 +311,7 @@ Untuk kantor pusat: melihat **bahan yang terpakai** dan **produk yang terjual** 
 - **Tab Bahan Baku** = sumber yang sama dengan Penjualan → Laporan Bahan Baku (bahan yang terpotong saat order dibayar, nilai = harga pokok FIFO; transaksi sebelum laporan ini ada = nilai perkiraan, ditandai).
 - **Tab Produk Jual** = sumber yang sama dengan Penjualan → Laporan Produk: pendapatan = harga × qty dikurangi bagian diskon order; untung = pendapatan − modal (belum dikurangi gaji, sewa, biaya lain). Service charge & take away fee ditampilkan terpisah.
 - **Per 1 produk** = jumlah bahan ÷ produk yang memakainya. Bandingkan antar cabang: yang jauh lebih tinggi untuk produk sama bisa berarti takaran berlebih atau bahan terbuang.
-- Tidak dihitung: order dibatalkan, dihapus, Bill Tersimpan yang belum dibayar, Kirim ke Cabang, penjualan Internal Roastery → outlet (di tab Produk Jual saat Semua Cabang; jumlahnya ditulis di bawah tabel).
+- Tidak dihitung: order dibatalkan, dihapus, Bill Tersimpan yang belum dibayar. Kirim ke Cabang yang sudah diterima dihitung di cabang pengirim (Gudang/Roastery) — di kedua tab — dan tidak dihitung saat Semua Cabang (jumlahnya ditulis di bawah tabel Produk Jual), sama dengan Laporan Transaksi.
 - Bahan untuk Produksi & proses Roastery tidak termasuk (lihat Laporan Produksi / Dashboard Roastery).
 
 ## Apa yang terjadi kalau tombol diklik

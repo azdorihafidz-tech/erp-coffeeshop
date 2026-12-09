@@ -273,7 +273,7 @@ MD,
         'ringkasan' => 'Bahan yang terpakai dari penjualan (komposisi produk yang terjual): jumlah, transaksi, produk yang memakai, pemakaian per 1 produk, dan nilai modalnya.',
         'izin' => ['penjualan.laporan_bahan.view'],
         'route_names' => ['penjualan.laporan.bahan'],
-        'terkait' => ['laporan-produk-kasir', 'laporan-konsumsi-bahan', 'produk-jual', 'cara-membuat-resep'],
+        'terkait' => ['laporan-produk-kasir', 'laporan-konsumsi-bahan', 'laporan-masuk-keluar-stok', 'produk-jual', 'cara-membuat-resep'],
         'kata_kunci' => 'laporan bahan baku bahan terpakai pemakaian bahan konsumsi bahan habis berapa bahan resep komposisi biji kopi susu gula cup tutup per produk',
         'konten' => <<<'MD'
 ## Fungsi
@@ -296,7 +296,8 @@ Melihat bahan apa saja yang terpakai dari penjualan dan berapa banyak, per perio
 
 - Bahan yang sama di beberapa cabang jadi satu baris saat Semua Cabang (barang berlaku untuk semua cabang).
 - Produk tanpa komposisi yang memotong stoknya sendiri (mis. pack kopi Roastery, Air Mineral) muncul sebagai bahan berjenis Produk Jual.
-- **Tidak dihitung**: order dibatalkan, order dihapus, Bill Tersimpan yang belum dibayar, **Kirim ke Cabang**, penjualan **Internal Roastery → outlet**, dan order koreksi retur (perpindahan barang — pemakaian dihitung di cabang yang menjual ke pelanggan).
+- **Tidak dihitung**: order dibatalkan, order dihapus, Bill Tersimpan yang belum dibayar.
+- **Kirim ke Cabang** (dari Gudang/Roastery) yang sudah **diterima** dihitung sebagai bahan keluar cabang pengirim, sebanyak yang diterima; koreksi **Retur Cabang** dihitung minus. Saat **Semua Cabang** tidak dihitung (pemakaiannya dihitung di cabang yang menjual ke pelanggan) — sama persis dengan Laporan Transaksi & Laporan Produk.
 - Bahan yang keluar di luar penjualan (Produksi, proses Roastery, Pemakaian Perlengkapan, Penyesuaian Stok, Stok Opname) tidak masuk.
 - Order yang dibatalkan lalu **dikembalikan** dihitung sekali saja.
 

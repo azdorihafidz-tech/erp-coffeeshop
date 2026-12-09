@@ -47,7 +47,7 @@ MD,
         'ringkasan' => 'PO diterima, Penyesuaian Stok, Stok Opname (lebih), Produksi, Roastery, Transfer/Kiriman/Retur diterima. Harga (modal) batchnya berbeda-beda.',
         'izin' => ['stok.view', 'pembelian.view', 'stok.adjustment', 'produksi.view', 'kiriman.view', 'roastery.batch.view'],
         'route_names' => [],
-        'terkait' => ['purchase-order', 'penyesuaian-stok', 'produksi', 'transfer-stok', 'kiriman-cabang', 'beli-cherry', 'batch-roasting'],
+        'terkait' => ['purchase-order', 'penyesuaian-stok', 'produksi', 'transfer-stok', 'kiriman-cabang', 'beli-cherry', 'batch-roasting', 'cara-cek-barang-masuk-keluar'],
         'kata_kunci' => 'tambah stok isi stok stok masuk stok awal barang masuk restock',
         'konten' => <<<'MD'
 ## Ada beberapa cara
@@ -56,6 +56,7 @@ MD,
 |---|---|---|---|
 | **PO → Terima** | Beli dari supplier | Harga di PO | Berkurang saat Catat Pembayaran |
 | **Penyesuaian Stok** (naik) | Stok awal, koreksi | Harga diisi sendiri / Harga Beli Terakhir | Tidak berubah |
+| **Stok Awal** di Tambah Bahan Baku | Barang baru yang fisiknya sudah ada | Harga Beli Terakhir barang (isi dulu) | Tidak berubah |
 | **Stok Opname** (fisik lebih) | Hitung fisik rutin | Harga pokok rata-rata | Tidak berubah |
 | **Produksi** (gudang) | Membuat bahan setengah jadi | Biaya bahan ÷ hasil | Tidak berubah |
 | **Roastery** (Beli Buah Kopi diterima, Processing, Roasting, Grinding, Packing) | Rantai biji kopi | Harga buah / modal tahap sebelumnya | Tidak berubah (bayar petani dicatat manual) |
@@ -80,8 +81,8 @@ MD,
         'ringkasan' => 'Dijual di POS, Pemakaian Perlengkapan, Stok Opname, Penyesuaian Stok, Transfer/Kiriman keluar, Retur, dan dipakai di Produksi/Roastery. Pencatatan keuangannya beda.',
         'izin' => ['stok.view', 'order.create', 'pemakaian_perlengkapan.view', 'stok.adjustment', 'stok_opname.ajukan'],
         'route_names' => [],
-        'terkait' => ['pos', 'pemakaian-perlengkapan', 'stok-opname', 'penyesuaian-stok', 'transfer-stok', 'retur-cabang'],
-        'kata_kunci' => 'kurangi stok stok keluar buang barang barang rusak barang hilang pakai barang susu basi',
+        'terkait' => ['pos', 'pemakaian-perlengkapan', 'stok-opname', 'penyesuaian-stok', 'transfer-stok', 'retur-cabang', 'cara-cek-barang-masuk-keluar'],
+        'kata_kunci' => 'kurangi stok stok keluar buang barang barang rusak barang hilang pakai barang susu basi batal penyesuaian salah input',
         'konten' => <<<'MD'
 ## Ada beberapa cara
 
@@ -99,9 +100,41 @@ Stok Barang juga punya **Reset ke 0**, tapi tidak mencatat alasan/beban — hind
 
 ## Perlu diketahui
 - **Tambahan Gratis** (sedotan, tisu) hanya terpotong di POS kalau **Lacak Stok**-nya dicentang. Kalau tidak dicentang, stoknya tidak dihitung.
+- Pengurangan lewat Penyesuaian/Stok Opname **tidak pernah mengurangi saldo kas** — yang tercatat adalah pengeluaran tanpa kas di Laba Rugi.
+- Penyesuaian Stok yang **salah input** → Penyesuaian Stok → **Riwayat & Batalkan** → Batalkan (stok kembali, transaksinya dihapus), lalu sesuaikan ulang.
 
 ## Jangan
 - Jangan membuang barang basi dengan Reset — pakai **Stok Opname** (penyebab Basi/Kedaluwarsa) atau Penyesuaian alasan **Rusak/Kadaluarsa** supaya nilainya masuk beban.
+MD,
+    ],
+
+    [
+        'slug' => 'cara-cek-barang-masuk-keluar', 'judul' => 'Bagaimana melihat total barang masuk & keluar?', 'kelompok' => 'Cara Melakukan', 'urutan' => 35,
+        'letak' => 'Stok & Gudang / Penjualan',
+        'ringkasan' => 'Barang masuk & rekap stok di Laporan Masuk & Keluar; bahan keluar karena penjualan di Laporan Bahan Baku; riwayat satu barang di Kartu Stok.',
+        'izin' => ['stok.laporan_mutasi.view', 'penjualan.laporan_bahan.view', 'stok.view', 'laporan.view'],
+        'route_names' => [],
+        'terkait' => ['laporan-masuk-keluar-stok', 'laporan-bahan-kasir', 'stok-barang', 'laporan-stok', 'laporan-produksi', 'roastery-dashboard'],
+        'kata_kunci' => 'total barang masuk total barang keluar stok masuk stok keluar berapa yang masuk berapa yang keluar rekap stok cek stok cocok selisih',
+        'konten' => <<<'MD'
+## Pilih menu sesuai pertanyaannya
+
+| Pertanyaan | Menu |
+|---|---|
+| Berapa barang yang **masuk** bulan ini, dari mana (beli, beli buah kopi, kiriman Gudang/Roastery, transfer, retur, produksi, olahan Roastery)? | **Stok & Gudang → Laporan Masuk & Keluar**, tab **Barang Masuk** |
+| Stok awal, masuk, keluar, stok akhir per barang — dan apakah cocok dengan Stok Barang? | **Laporan Masuk & Keluar**, tab **Rekap Stok** |
+| Bahan apa yang **keluar karena penjualan**, dipakai produk apa? | **Penjualan → Laporan Bahan Baku** |
+| Bahan yang dipakai untuk **produksi** gudang & susutnya? | **Stok & Gudang → Laporan Produksi** |
+| Hasil (yield) & susut proses biji kopi? | **Roastery → Dashboard** |
+| Riwayat **satu barang** baris per baris? | **Stok Barang → Kartu Stok** (atau ikon buku di Rekap Stok) |
+| Daftar semua gerakan stok tanpa rekap? | **Laporan → Stok → Pergerakan** |
+
+## Perlu diketahui
+- Semua laporan di atas membaca **Kartu Stok**, kecuali Laporan Bahan Baku (catatan bahan per transaksi). Karena itu kolom Penjualan di Rekap Stok bisa sedikit berbeda dengan Laporan Bahan Baku: pembatalan dihitung pada tanggal dibatalkan.
+- Pembatalan **bukan** barang masuk — di Rekap Stok, pembatalan mengurangi kolom keluarnya.
+
+## Jangan
+- Jangan menyamakan stok yang bertanda **beda** dengan Penyesuaian Stok sebelum dicek Tim IT.
 MD,
     ],
 

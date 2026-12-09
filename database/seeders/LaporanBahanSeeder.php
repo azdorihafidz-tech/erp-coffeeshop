@@ -75,7 +75,8 @@ Cabang yang ditampilkan mengikuti pilihan cabang di pojok kanan atas.
 ## Peringatan
 - **Nilai modal** (Rupiah) hanya terlihat oleh role yang boleh melihat keuntungan (izin "Lihat Keuntungan di Laporan Penjualan"). Kasir hanya melihat jumlahnya.
 - Nilai modal = harga pokok FIFO bahan yang benar-benar keluar saat produk dibayar. Untuk transaksi **sebelum** laporan ini ada, nilainya **perkiraan** (modal produk dibagi ke bahannya menurut Harga Beli Terakhir) — ditandai di bawah tabel.
-- Yang **tidak** dihitung: order dibatalkan, order dihapus, Bill Tersimpan yang belum dibayar, **Kirim ke Cabang**, dan penjualan **Internal Roastery → outlet** (itu perpindahan barang, bukan pemakaian — pemakaian dihitung di cabang yang menjual ke pelanggan).
+- Yang **tidak** dihitung: order dibatalkan, order dihapus, dan Bill Tersimpan yang belum dibayar.
+- **Kirim ke Cabang** (dari Gudang atau Roastery) yang sudah **diterima** dihitung sebagai penjualan cabang pengirim — sama dengan Laporan Transaksi dan Laporan Produk cabang itu; koreksi **Retur Cabang** mengurangi. Saat **Semua Cabang** tidak dihitung, karena pemakaiannya sudah dihitung di cabang yang menjual ke pelanggan.
 - Bahan yang dipakai di luar penjualan (Produksi, proses Roastery, Pemakaian Perlengkapan, rusak/hilang dari Stok Opname) tidak masuk laporan ini — lihat menunya masing-masing.
 - Satuan tiap bahan berbeda, jadi jumlah terpakai tidak dijumlahkan menjadi satu angka.
 
@@ -124,7 +125,7 @@ Isi tanggal (atau pilih tombol cepat) dan **Cabang**, lalu klik **Terapkan**. Pi
 ## Peringatan
 - Angka di sini **sama persis** dengan Penjualan → Laporan Bahan Baku dan Penjualan → Laporan Produk (sumbernya sama).
 - Pendapatan produk = harga × qty dikurangi bagian diskon order. Service charge & take away fee tidak dibagi ke produk.
-- Order dibatalkan, dihapus, Bill Tersimpan yang belum dibayar, Kirim ke Cabang, dan penjualan Internal Roastery → outlet (saat Semua Cabang) tidak dihitung.
+- Order dibatalkan, dihapus, dan Bill Tersimpan yang belum dibayar tidak dihitung. Kirim ke Cabang yang sudah diterima dihitung di cabang pengirim (Gudang/Roastery), tidak dihitung saat Semua Cabang.
 - Nilai modal bahan untuk transaksi sebelum laporan ini ada adalah **perkiraan** (ditandai).
 - Dulu laporan ini bernama "Konsumsi Bahan Baku" tetapi isinya produk yang terjual. Angka produk itu sekarang ada di tab **Produk Jual**.
 

@@ -8,7 +8,9 @@ use App\Models\Item;
 use App\Models\ItemCategory;
 use App\Models\Stock;
 use App\Services\CascadeDeleteService;
+use App\Services\StokService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Tahap 2.5 D'mentai — menu "Bahan Baku & Kemasan": form SIMPLE (tanpa
@@ -61,34 +63,60 @@ class MasterBahanBakuController extends Controller
         abort_unless(auth()->user()->can('master.bahan_baku.create'), 403);
 
         $categories = ItemCategory::orderBy('nama_kategori')->get();
-        $cabangList = Cabang::aktif()->orderBy('nama_cabang')->get();
+        $cabangList = $this->lokasiStokAwal();
 
         return view('master.bahan-baku.create', compact('categories', 'cabangList'));
     }
 
-    public function store(BahanBakuRequest $request)
+    public function store(BahanBakuRequest $request, StokService $stokService)
     {
         abort_unless(auth()->user()->can('master.bahan_baku.create'), 403);
+
+        // Porting dimsum 4.56 (temuan T3, keputusan Owner opsi a): Stok Awal dulu langsung
+        // menulis tabel stok — tanpa kartu stok & tanpa batch (stok tidak bernilai), dan
+        // untuk lokasi mana pun. Sekarang hanya lokasi milik user, dicatat di kartu stok
+        // ("Stok awal") dengan nilai = Harga Beli Terakhir.
+        $boleh = $this->lokasiStokAwal()->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $stokAwal = [];
+        foreach ((array) $request->input('stok_awal', []) as $cabangId => $qty) {
+            $qty = (float) $qty;
+            if ($qty <= 0) continue;
+            abort_unless(in_array((int) $cabangId, $boleh, true), 403, 'Stok awal hanya bisa diisi untuk lokasi Anda.');
+            $stokAwal[(int) $cabangId] = $qty;
+        }
 
         $data = $request->safe()->except('stok_awal');
         $data['kode_item'] = strtoupper($data['kode_item']);
         $data['is_active'] = $request->boolean('is_active', true);
         $data['track_stok'] = $request->boolean('track_stok', true);
 
-        $item = Item::create($data);
+        $item = DB::transaction(function () use ($data, $stokAwal, $stokService) {
+            $item = Item::create($data);
 
-        foreach ((array) $request->input('stok_awal', []) as $cabangId => $qty) {
-            $qty = (float) $qty;
-            if ($qty <= 0) continue;
+            foreach ($stokAwal as $cabangId => $qty) {
+                $stokService->masuk(
+                    $item->id, $cabangId, $qty,
+                    'Stok awal (Tambah Bahan Baku)',
+                    'stok_awal', $item->id,
+                    (float) ($item->harga_beli_terakhir ?? 0)
+                );
+            }
 
-            Stock::updateOrCreate(
-                ['item_id' => $item->id, 'lokasi_id' => (int) $cabangId],
-                ['qty' => $qty, 'qty_minimum' => $item->qty_minimum ?? 0]
-            );
-        }
+            return $item;
+        });
 
         return redirect()->route('master.bahan-baku.index')
             ->with('success', "Bahan/Kemasan {$item->nama_item} berhasil ditambahkan.");
+    }
+
+    /** Lokasi yang boleh diisi Stok Awal: kantor pusat semua, role lain hanya lokasi miliknya. */
+    private function lokasiStokAwal()
+    {
+        $user = auth()->user();
+
+        return $user->canAccessAllBranches()
+            ? Cabang::aktif()->orderBy('nama_cabang')->get()
+            : $user->cabangs()->aktif()->orderBy('nama_cabang')->get();
     }
 
     public function edit(Item $bahanBaku)

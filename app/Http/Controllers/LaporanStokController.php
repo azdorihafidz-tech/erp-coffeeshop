@@ -9,6 +9,7 @@ use App\Models\Cabang;
 use App\Models\Stock;
 use App\Models\StockMovement;
 use App\Models\StockTransfer;
+use App\Support\CabangLaporan;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -21,12 +22,9 @@ class LaporanStokController extends Controller
         abort_unless(auth()->user()->can('laporan.view'), 403);
 
         $user = auth()->user();
-        $cabangs = Cabang::aktif()->get();
+        $cabangs = $this->pilihanLokasi();
 
-        $lokasiId = $request->lokasi_id;
-        if (!$lokasiId && !$user->canAccessAllBranches()) {
-            $lokasiId = session('active_cabang_id') ?? $user->defaultCabangId();
-        }
+        $lokasiId = $this->lokasiLaporan($request);
 
         $query = Stock::with(['item', 'item.category', 'lokasi'])
             // Sprint Fix Produk Jual (2026-10-11): produk_jual/produk_tambahan
@@ -82,14 +80,11 @@ class LaporanStokController extends Controller
         abort_unless(auth()->user()->can('laporan.view'), 403);
 
         $user = auth()->user();
-        $cabangs = Cabang::aktif()->get();
+        $cabangs = $this->pilihanLokasi();
 
         $dari = $request->dari ? Carbon::parse($request->dari) : Carbon::now()->startOfMonth();
         $sampai = $request->sampai ? Carbon::parse($request->sampai) : Carbon::now();
-        $lokasiId = $request->lokasi_id;
-        if (!$lokasiId && !$user->canAccessAllBranches()) {
-            $lokasiId = session('active_cabang_id') ?? $user->defaultCabangId();
-        }
+        $lokasiId = $this->lokasiLaporan($request);
 
         $query = StockMovement::with(['item', 'lokasiAsal', 'lokasiTujuan', 'user'])
             ->whereBetween('created_at', [$dari->startOfDay(), $sampai->endOfDay()]);
@@ -146,12 +141,9 @@ class LaporanStokController extends Controller
         abort_unless(auth()->user()->can('laporan.view'), 403);
 
         $user = auth()->user();
-        $cabangs = Cabang::aktif()->get();
+        $cabangs = $this->pilihanLokasi();
 
-        $lokasiId = $request->lokasi_id;
-        if (!$lokasiId && !$user->canAccessAllBranches()) {
-            $lokasiId = session('active_cabang_id') ?? $user->defaultCabangId();
-        }
+        $lokasiId = $this->lokasiLaporan($request);
 
         $baseQuery = Stock::with(['item', 'item.category', 'lokasi'])
             ->whereColumn('qty', '<=', 'qty_minimum')
@@ -195,4 +187,33 @@ class LaporanStokController extends Controller
         ));
     }
 
+    /**
+     * Porting dimsum 4.56 — lokasi laporan. Dulu `?lokasi_id=` dipakai apa adanya,
+     * jadi role cabang bisa membuka stok lokasi lain lewat alamat.
+     * Kantor pusat bebas memilih (kosong = semua lokasi); role lain hanya lokasi
+     * miliknya, selain itu cabang aktifnya (tanpa cabang = -1 → kosong).
+     */
+    private function lokasiLaporan(Request $request): ?int
+    {
+        $user = auth()->user();
+        $pilih = $request->filled('lokasi_id') ? (int) $request->lokasi_id : null;
+        if ($user->canAccessAllBranches()) {
+            return $pilih;
+        }
+        if ($pilih && CabangLaporan::bolehAkses($pilih, $user)) {
+            return $pilih;
+        }
+
+        return CabangLaporan::id($user);
+    }
+
+    /** Pilihan lokasi di saringan: kantor pusat semua, role lain hanya lokasi miliknya. */
+    private function pilihanLokasi()
+    {
+        $user = auth()->user();
+
+        return $user->canAccessAllBranches()
+            ? Cabang::aktif()->get()
+            : $user->cabangs()->aktif()->get();
+    }
 }

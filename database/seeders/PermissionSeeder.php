@@ -225,6 +225,8 @@ class PermissionSeeder extends Seeder
             // Stok Opname (porting dimsum 4.52)
             ...StokOpnameSeeder::PERMISSIONS,
             ...LaporanBahanSeeder::PERMISSIONS, // 4.63 Laporan Bahan Baku + Laporan Produksi
+            ...LaporanMutasiStokSeeder::PERMISSIONS, // 4.65 Laporan Masuk & Keluar Stok
+            ...BatalPenyesuaianSeeder::PERMISSIONS, // 4.66 Batalkan Penyesuaian Stok
 
             // Audit retroaktif 3.8 (2026-09-24) — permission yang dipakai di sidebar/controller
             // sejak warisan Dimsum tapi TIDAK pernah dibuat (RolePermissionSeeder melewatinya diam-diam,

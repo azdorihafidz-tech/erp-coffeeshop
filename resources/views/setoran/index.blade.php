@@ -413,6 +413,17 @@
 
 @push('scripts')
 <script>
+// Porting dimsum 4.55: alamat dari route (dulu ditulis '/setoran/...', padahal menu
+// sudah pindah ke /transfer-dana → tombol Terima/Tolak/Batal/Hapus selalu error 405).
+const SETORAN_URL = {
+    terima: '{{ route('setoran.terima', ['setoran' => '__ID__']) }}',
+    tolak: '{{ route('setoran.tolak', ['setoran' => '__ID__']) }}',
+    batal: '{{ route('setoran.batal', ['setoran' => '__ID__']) }}',
+    hapus: '{{ route('setoran.destroy', ['setoran' => '__ID__']) }}',
+};
+function urlSetoran(aksi, id) {
+    return SETORAN_URL[aksi].replace('__ID__', id);
+}
 function fmtRp(n) {
     return 'Rp ' + Number(n).toLocaleString('id-ID');
 }
@@ -420,13 +431,13 @@ function fmtRp(n) {
 function confirmTerima(id, nomor, jumlah) {
     document.getElementById('terimaNomor').textContent = nomor;
     document.getElementById('terimaJumlah').textContent = fmtRp(jumlah);
-    document.getElementById('terimaForm').action = '/setoran/' + id + '/terima';
+    document.getElementById('terimaForm').action = urlSetoran('terima', id);
     new bootstrap.Modal(document.getElementById('terimaModal')).show();
 }
 
 function openTolakModal(id, nomor) {
     document.getElementById('tolakNomor').textContent = nomor;
-    document.getElementById('tolakForm').action = '/setoran/' + id + '/tolak';
+    document.getElementById('tolakForm').action = urlSetoran('tolak', id);
     document.querySelector('#tolakForm textarea[name="alasan_tolak"]').value = '';
     new bootstrap.Modal(document.getElementById('tolakModal')).show();
 }
@@ -434,13 +445,13 @@ function openTolakModal(id, nomor) {
 function confirmBatal(id, nomor, jumlah) {
     document.getElementById('batalNomor').textContent = nomor;
     document.getElementById('batalJumlah').textContent = fmtRp(jumlah);
-    document.getElementById('batalForm').action = '/setoran/' + id + '/batal';
+    document.getElementById('batalForm').action = urlSetoran('batal', id);
     new bootstrap.Modal(document.getElementById('batalModal')).show();
 }
 
 function confirmHapus(id, nomor) {
     document.getElementById('hapusNomor').textContent = nomor;
-    document.getElementById('hapusForm').action = '/setoran/' + id;
+    document.getElementById('hapusForm').action = urlSetoran('hapus', id);
     new bootstrap.Modal(document.getElementById('hapusModal')).show();
 }
 </script>

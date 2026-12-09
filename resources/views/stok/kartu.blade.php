@@ -190,6 +190,9 @@
                                 };
                             @endphp
                             <span class="movement-badge {{ $movBadge }}">{{ $movLabel }}</span>
+                            @if(\App\Models\StockMovement::adaKolomBatal() && $mv->dibatalkan_at)
+                                <br><span class="badge bg-secondary mt-1" title="Dibatalkan {{ $mv->dibatalkan_at->format('d/m/Y H:i') }}: {{ $mv->alasan_batal }}">Dibatalkan</span>
+                            @endif
                         </td>
                         <td style="font-size:0.83rem">{{ $mv->lokasiAsal?->nama_cabang ?? '—' }}</td>
                         <td style="font-size:0.83rem">{{ $mv->lokasiTujuan?->nama_cabang ?? '—' }}</td>
@@ -199,6 +202,10 @@
                         <td class="d-none d-lg-table-cell">
                             @if($mv->referensi_type === 'stok_opname' && isset($nomorSO[$mv->referensi_id]))
                             <a href="{{ route('stok-opname.show', $mv->referensi_id) }}" style="font-size:0.78rem"><i class="bi bi-clipboard-check me-1"></i>{{ $nomorSO[$mv->referensi_id] }}</a>
+                            @elseif(Route::has('stok.adjustment.riwayat') && ($mv->referensi_type === 'batal_penyesuaian' || $mv->isPenyesuaianManual()) && (auth()->user()->can('stok.adjustment') || auth()->user()->can('stok.adjustment.batal')))
+                            <a href="{{ route('stok.adjustment.riwayat', ['movement' => $mv->referensi_type ? $mv->referensi_id : $mv->id]) }}" style="font-size:0.78rem">
+                                <i class="bi bi-sliders me-1"></i>{{ $mv->referensi_type ? 'Batal penyesuaian' : 'Penyesuaian' }}
+                            </a>
                             @else
                             <span class="text-muted" style="font-size:0.78rem">
                                 {{ $mv->referensi_type ? Str::limit($mv->referensi_type, 20) : '—' }}
@@ -262,7 +269,12 @@
         <div class="card mb-3" style="border-radius:10px">
             <div class="card-body py-3">
                 <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
-                    <span class="movement-badge {{ $movBadge }}">{{ $movLabel }}</span>
+                    <span>
+                        <span class="movement-badge {{ $movBadge }}">{{ $movLabel }}</span>
+                        @if(\App\Models\StockMovement::adaKolomBatal() && $mv->dibatalkan_at)
+                            <span class="badge bg-secondary">Dibatalkan</span>
+                        @endif
+                    </span>
                     <span class="text-muted" style="font-size:0.78rem">{{ $mv->created_at?->format('d/m/Y H:i') }}</span>
                 </div>
                 <div class="fw-bold" style="font-size:1rem">

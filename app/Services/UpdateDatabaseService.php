@@ -63,6 +63,9 @@ class UpdateDatabaseService
         // 4.63 Laporan Bahan Baku (role lihat PERMISSION_IKUT) + Laporan Produksi
         'penjualan.laporan_bahan.view' => [],
         'produksi.laporan.view'        => ['admin_pusat', 'admin_gudang'],
+        // 4.65 (porting dimsum 4.56) Laporan Masuk & Keluar Stok (+ role pemegang Laporan, lihat PERMISSION_IKUT)
+        'stok.laporan_mutasi.view'     => ['admin_pusat', 'admin_gudang', 'manajer_cabang'],
+        'stok.adjustment.batal'        => ['admin_pusat'], // 4.66 Batalkan Penyesuaian Stok
     ];
 
     /**
@@ -73,9 +76,11 @@ class UpdateDatabaseService
      */
     public const PERMISSION_IKUT = [
         'penjualan.laporan_bahan.view' => 'penjualan.laporan_produk.view',
+        // 4.65 — ikut izin "Lihat Laporan" (Laporan → Stok memakai izin ini di coffeeshop)
+        'stok.laporan_mutasi.view'     => 'laporan.view',
     ];
 
-    public const SEEDERS = ['PermissionSeeder', 'PanduanKontenSeeder', 'TooltipKontenSeeder', 'KategoriCoaBackfillSeeder', 'StokOpnameSeeder', 'LaporanBahanSeeder', 'KamusMenuSeeder'];
+    public const SEEDERS = ['PermissionSeeder', 'PanduanKontenSeeder', 'TooltipKontenSeeder', 'KategoriCoaBackfillSeeder', 'StokOpnameSeeder', 'LaporanBahanSeeder', 'LaporanMutasiStokSeeder', 'BatalPenyesuaianSeeder', 'KamusMenuSeeder'];
 
     /** Tabel yang jumlah barisnya ditampilkan sebelum/sesudah, bukti data tidak hilang. */
     public const TABEL_CEK = ['orders', 'order_items', 'transaksi_keuangans', 'stocks', 'kas', 'users', 'cabangs'];

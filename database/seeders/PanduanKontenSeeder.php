@@ -1295,56 +1295,9 @@ Dipakai untuk **reset total ke 0**, bukan koreksi sebagian. Cocok untuk:
 - **Mencari produk jual (kopi/menu)?** Buka Master → Produk Jual untuk lihat produk + resep bahan bakunya.
 MARKDOWN]);
 
-        Panduan::where('slug', 'stok-adjustment')->update(['konten' => <<<'MARKDOWN'
-## Tujuan
-Menyesuaikan stok fisik hasil hitung lapangan (stock opname) dengan data sistem — menambah atau mengurangi stok beserta pencatatan alasan dan dampak keuangan.
-
-## Langkah-langkah
-
-1. Buka menu **Stok → Adjustment Stok** dari sidebar
-2. Pilih **Lokasi** (cabang atau gudang pusat) dari dropdown
-3. Pilih **Item** yang akan disesuaikan (dikelompokkan per tipe)
-4. Sistem otomatis menampilkan **Stok Saat Ini** (dari data sistem)
-5. Isi **Qty Stok Fisik (Hasil Hitung)** — jumlah yang kamu hitung secara fisik
-6. Sistem otomatis hitung selisih:
-   - **Selisih TURUN** (stok fisik < sistem): pilih metode FIFO:
-     - **FIFO Otomatis** — sistem kurangi batch terlama secara otomatis
-     - **Manual** — pilih sendiri batch mana yang dikurangi dan berapa
-   - **Selisih NAIK** (stok fisik > sistem): pilih metode penambahan:
-     - **Buat Batch Baru** — tambahkan sebagai batch baru (isi Harga Beli per Unit, opsional)
-     - **Tambah ke Batch Existing** — pilih batch yang sudah ada dari dropdown
-7. Pilih **Alasan** — lihat tabel "Alasan & Dampak Keuangan" di bawah untuk tahu kapan pakai yang mana
-8. Kalau alasan **"Lainnya"** dipilih, muncul checkbox **"Catat sebagai biaya rugi?"** — centang kalau memang mau adjustment ini masuk ke Keuangan (default TIDAK dicentang)
-9. Isi **Catatan** (opsional) untuk keterangan tambahan
-10. Klik **Preview & Simpan** — review ringkasan di modal konfirmasi (ada info jelas apakah adjustment ini akan masuk Keuangan atau tidak)
-11. Klik **Konfirmasi & Simpan** untuk finalisasi
-
-## Alasan & Dampak Keuangan
-
-| Alasan | Kapan Dipakai | Masuk Keuangan? |
-|---|---|---|
-| **Susut** (evaporasi/penyusutan alami) | Bahan menyusut wajar karena proses (mis. daging kehilangan berat air saat disimpan) | ✅ Ya — Beban Kerugian Stok |
-| **Rusak / Kadaluarsa** | Bahan/produk rusak fisik atau lewat tanggal pakai | ✅ Ya — Beban Kerugian Stok |
-| **Hilang / Dicuri** | Barang hilang tanpa penjelasan jelas | ✅ Ya — Beban Kerugian Stok |
-| **Salah Hitung Sebelumnya** | Kamu sadar input qty sebelumnya keliru (typo, salah baca) — stok fisik **sebenarnya tidak pernah berubah** | ❌ Tidak — murni perbaikan data |
-| **Audit Berkala (Stock Opname)** | Hasil hitung fisik rutin berbeda dari sistem, dan itu murni rekonsiliasi data | ❌ Tidak — murni perbaikan data |
-| **Lainnya** | Situasi di luar 5 kategori di atas | Kamu pilih sendiri lewat checkbox (default: **Tidak**) |
-
-## Catatan Penting
-
-- **Susut / Rusak / Hilang** → adjustment otomatis membuat entri keuangan (**Beban Kerugian Stok** untuk selisih turun, **Koreksi Stok Masuk** untuk selisih naik)
-- **Salah Hitung Sebelumnya / Audit Berkala** → **TIDAK** membuat entri keuangan apapun — cuma catat penyesuaian stok fisik + riwayat pergerakan
-- **Lainnya** → ikut pilihan checkbox "Catat sebagai biaya rugi?" (default tidak masuk keuangan)
-- Butuh permission `stok.adjustment` — Kasir tidak bisa melakukan adjustment
-- Seluruh history adjustment tercatat di Kartu Stok dan riwayat pergerakan stok — termasuk yang tidak masuk Keuangan
-
-## Troubleshooting
-
-- **Tombol "Preview & Simpan" masih abu-abu (disabled)?** Pastikan Lokasi, Item, dan Qty sudah terisi semua
-- **Pilihan batch tidak muncul?** Item belum punya batch FIFO — belum pernah ada pembelian terdaftar; pilih "Buat Batch Baru"
-- **Tidak ada permission?** Hubungi Manajer atau Owner untuk akses adjustment stok
-- **Mau reset stok ke 0 total (bukan koreksi sebagian)?** Pakai tombol **Hapus Stok** di menu Stok Barang, bukan Adjustment — lihat panduan "Cara Pakai Menu Stok Barang"
-MARKDOWN]);
+        // 4.66 (porting dimsum 4.57) — satu sumber dengan BatalPenyesuaianSeeder (Riwayat & Batalkan,
+        // Salah Hitung/Audit turun = Selisih Persediaan tanpa kas). Isi lama menulis "tidak masuk keuangan".
+        Panduan::where('slug', 'stok-adjustment')->update(['konten' => BatalPenyesuaianSeeder::kontenPanduan()]);
 
         Panduan::where('slug', 'permintaan-stok')->update(['konten' => <<<'MARKDOWN'
 ## Tujuan
@@ -1394,9 +1347,10 @@ Mengelola pengiriman dan penerimaan stok antar lokasi (gudang pusat ke cabang, a
 4. Ubah status ke **Dikirim** saat barang fisik dikirim:
    - Stok lokasi asal **langsung berkurang** saat status Dikirim
 5. Cabang tujuan **konfirmasi penerimaan** dari halaman Detail:
-   - Isi qty yang benar-benar diterima (bisa berbeda dari qty kirim)
+   - Isi qty yang benar-benar diterima (bisa berbeda dari qty kirim, tidak boleh melebihinya)
    - Status berubah ke **Diterima** atau **Diterima Sebagian**
    - Stok tujuan **bertambah** setelah konfirmasi penerimaan
+   - Sisa barang datang belakangan? Buka lagi transfer **Diterima Sebagian**, isi **jumlah total** yang sudah sampai — yang ditambahkan ke stok hanya selisihnya
 6. Klik **ikon mata** (Lihat Detail) untuk lihat isi transfer dan update status
 7. Untuk batalkan: klik **ikon x-circle** (tersedia di status Draft atau Dikirim untuk Owner/Admin Gudang)
 
@@ -1404,7 +1358,8 @@ Mengelola pengiriman dan penerimaan stok antar lokasi (gudang pusat ke cabang, a
 
 - **Stok asal berkurang saat Dikirim** — pastikan qty di sistem sudah benar sebelum ubah ke Dikirim
 - **Stok tujuan bertambah saat Diterima** — kalau diterima sebagian, sisa qty tetap di tujuan
-- Membatalkan transfer berstatus **Dikirim** akan mengembalikan stok ke lokasi asal
+- Membatalkan transfer berstatus **Dikirim** akan mengembalikan stok ke lokasi asal (modal = Harga Beli Terakhir, tercatat di Kartu Stok sebagai "Pembatalan transfer")
+- Tombol Kirim / Terima / Batalkan yang tertekan dua kali hanya diproses sekali
 - Hanya Owner dan Admin Gudang yang bisa Buat Transfer
 
 ## Troubleshooting
@@ -4201,7 +4156,7 @@ Mengelola data bahan baku (green bean, susu, sirup), kemasan (cup, tutup, sedota
    - **Satuan** — kg, gram, ml, pcs, dll
    - **Kategori** (opsional, bisa tambah kategori baru langsung dari form)
    - **Harga Beli / HPP** dan **Qty Minimum** (untuk notifikasi stok menipis)
-4. *(Opsional)* Isi **Stok Awal per Outlet** — angka langsung tersimpan sebagai stok mula-mula di outlet yang diisi, kosongkan outlet yang belum ada stoknya
+4. *(Opsional)* Isi **Stok Awal per Outlet** — angka tersimpan sebagai stok mula-mula di outlet yang diisi dan tercatat di **Kartu Stok** sebagai "Stok awal" dengan modal = **Harga Beli Terakhir** (isi Harga Beli dulu supaya stok bernilai). Hanya lokasi Anda yang tampil; kosongkan outlet yang belum ada stoknya
 5. **Jenis & Lacak Stok** (section baru 2026-10-11, pindahan dari Master Barang Lengkap):
    - **Jenis**: pilih **Bahan Baku** (konsumsi berulang — susu, biji kopi, sirup) atau **Perlengkapan** (asset pakai yang tidak dikonsumsi — gelas, piring, sendok)
    - **Lacak Stok**: default aktif. Matikan hanya untuk item yang tidak perlu dipantau stoknya (mis. tisu lepasan yang tidak pernah dihitung)

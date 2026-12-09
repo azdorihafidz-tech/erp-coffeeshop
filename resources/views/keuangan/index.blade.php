@@ -432,9 +432,9 @@
                                 <i class="bi bi-clipboard-check"></i> Opname
                             </a>
                         @elseif($trx->referensi_type === 'stock_movement' || str_contains($trx->referensi_type ?? '', 'StockMovement'))
-                            <a href="{{ route('stok.index') }}"
+                            <a href="{{ (Route::has('stok.adjustment.riwayat') ? route('stok.adjustment.riwayat', ['movement' => $trx->referensi_id]) : route('stok.index')) }}"
                                class="btn btn-xs btn-outline-warning py-0 px-1"
-                               title="Auto-generated dari Adjustment Stok."
+                               title="Dari Penyesuaian Stok (tanpa kas). Salah input? Buka lalu Batalkan."
                                style="font-size:0.72rem">
                                 <i class="bi bi-sliders"></i> Adj.Stok
                             </a>
@@ -524,7 +524,7 @@
                     </a>
                     <span class="text-muted" style="font-size:0.72rem"><i class="bi bi-lock me-1"></i>Dari Stok Opname</span>
                 @elseif($trx->referensi_type === 'stock_movement' || str_contains($trx->referensi_type ?? '', 'StockMovement'))
-                    <a href="{{ route('stok.index') }}" class="btn btn-sm btn-outline-warning py-1" style="font-size:0.78rem">
+                    <a href="{{ (Route::has('stok.adjustment.riwayat') ? route('stok.adjustment.riwayat', ['movement' => $trx->referensi_id]) : route('stok.index')) }}" class="btn btn-sm btn-outline-warning py-1" style="font-size:0.78rem">
                         <i class="bi bi-sliders me-1"></i>Adjustment Stok
                     </a>
                     <span class="text-muted" style="font-size:0.72rem"><i class="bi bi-lock me-1"></i>Dari Adj.Stok</span>
