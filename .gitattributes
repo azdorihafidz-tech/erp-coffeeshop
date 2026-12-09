@@ -1,5 +1,9 @@
 * text=auto eol=lf
 
+# File model absensi wajah (face-api.js) = data biner: simpan apa adanya,
+# jangan diubah akhir barisnya (bisa merusak model).
+/public/models/*-shard* binary
+
 *.blade.php diff=html
 *.css diff=css
 *.html diff=html

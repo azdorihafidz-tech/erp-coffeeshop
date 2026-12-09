@@ -16,9 +16,6 @@
 /public/build
 /public/hot
 /public/storage
-/public/models/*.json
-/public/models/*-shard*
-!/public/models/README.md
 /storage/*.key
 /storage/pail
 
@@ -30,8 +27,6 @@ Thumbs.db
 .env.testing
 
 # Arsip/dokumen lokal (tidak ikut repo)
-CLAUDE.dimsum.reference.md
-CLAUDE.berkahmulyo.backup.md
 FASE_A_EXECUTION_PLAN.md
 audit.json
 audit.php

@@ -3,8 +3,9 @@
 Folder ini berisi file model untuk face-api.js yang dipakai di halaman
 `/face-attendance/scan` (absensi wajah dengan head movement liveness detection).
 
-> **File model TIDAK di-track Git** karena total ukuran ~7MB.
-> Setiap environment (local dev & server) harus punya file ini secara terpisah.
+> **Sejak 2026-12-09 file model ikut tersimpan di Git** (~7MB), supaya komputer
+> tim dan server langsung mendapatkannya lewat clone / Update from Remote.
+> Cara download/upload di bawah hanya cadangan kalau file hilang atau rusak.
 
 ## File yang Dibutuhkan (7 files, total ~7MB)
 
@@ -18,7 +19,7 @@ Folder ini berisi file model untuk face-api.js yang dipakai di halaman
 | `face_recognition_model-shard1` | ~4MB | Weights face recognition (bagian 1) |
 | `face_recognition_model-shard2` | ~2.2MB | Weights face recognition (bagian 2) |
 
-## Cara Download (Local Development)
+## Cara Download (cadangan)
 
 ### Windows
 ```
@@ -34,14 +35,14 @@ chmod +x scripts/download-face-models.sh
 
 Script akan download otomatis semua 7 file ke folder ini.
 
-## Cara Upload ke Server Hosting (cPanel — tanpa SSH)
+## Cara Upload ke Server Hosting (cadangan, cPanel — tanpa SSH)
 
 1. Buka **cPanel → File Manager**
 2. Navigate ke folder public ERP, lalu masuk ke subfolder `models/`
    - Contoh path: `/public_html/models/` atau `/home/user/public_html/erp/public/models/`
 3. Klik tombol **Upload**
 4. Drag-drop semua 7 file dari folder lokal `public/models/`
-   (jangan upload README.md — sudah ada, dan sudah di-track Git)
+   (jangan upload README.md — sudah ada di Git)
 5. Tunggu upload selesai (total ~7MB, tergantung koneksi)
 6. Verifikasi via URL browser:
    ```
