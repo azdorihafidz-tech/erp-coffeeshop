@@ -24,7 +24,7 @@
     <div class="card-body">
         <div class="d-flex align-items-center gap-3 flex-wrap">
             @if($karyawan->foto)
-                <img src="{{ Storage::url($karyawan->foto) }}"
+                <img src="{{ asset('storage/' . $karyawan->foto) }}"
                      style="width:80px;height:80px;border-radius:50%;object-fit:cover;border:2px solid #e2e8f0">
             @else
                 <div style="width:80px;height:80px;border-radius:50%;background:#e2e8f0;display:flex;align-items:center;justify-content:center;font-size:2rem;color:#94a3b8">

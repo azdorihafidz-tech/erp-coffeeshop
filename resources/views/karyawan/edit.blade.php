@@ -24,7 +24,7 @@
                     {{-- Foto --}}
                     <div class="mb-3 text-center">
                         @php
-                            $fotoSrc = $karyawan->foto ? Storage::url($karyawan->foto) : '';
+                            $fotoSrc = $karyawan->foto ? asset('storage/' . $karyawan->foto) : '';
                         @endphp
                         <img id="fotoPreview"
                              src="{{ $fotoSrc }}"

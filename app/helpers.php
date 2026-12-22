@@ -5,10 +5,15 @@ if (!function_exists('storage_url')) {
      * Generate URL ke file di storage/public yang benar,
      * menyesuaikan subdirektori aplikasi (karena APP_URL mungkin tidak termasuk subdirektori).
      * Contoh: storage_url('bukti-pembayaran/abc.jpg')
+     *
+     * Memakai /asset/... (route StorageAssetController), BUKAN /storage/...:
+     * di server production public/storage tidak ada (symlink diblokir) dan
+     * .htaccess `RewriteRule ^storage/ - [L]` membuat /storage/... selalu 404.
+     * Lihat App\Support\StorageAwareUrlGenerator.
      */
     function storage_url(string $path): string
     {
-        return request()->root() . '/storage/' . ltrim($path, '/');
+        return request()->root() . '/asset/' . ltrim($path, '/');
     }
 }
 
