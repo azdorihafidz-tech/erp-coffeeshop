@@ -21,7 +21,10 @@
     'use strict';
     if (window.KDSesi) return;
 
-    var URL_TOKEN = @json(route('sesi.token'));
+    // Route::has: setelah Update from Remote tanpa Deploy, cache route lama belum
+    // punya sesi.token — route() akan membuat SEMUA halaman 500. Alamat tetap
+    // dipakai; kalau route belum aktif server menjawab 404 dan penjaga diam.
+    var URL_TOKEN = @json(\Illuminate\Support\Facades\Route::has('sesi.token') ? route('sesi.token') : url('/sesi/token'));
     var JEDA_DETAK = 10 * 60 * 1000;   // 10 menit
     var JEDA_MIN   = 60 * 1000;        // tidak menghubungi server lebih sering dari 1 menit
     var PESAN_HABIS = 'Sesi login habis. Muat ulang halaman lalu login lagi. Order ini BELUM tersimpan.';
