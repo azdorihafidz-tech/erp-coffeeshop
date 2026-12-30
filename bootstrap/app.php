@@ -38,4 +38,27 @@ return Application::configure(basePath: dirname(__DIR__))
             return back()->withInput()->with('error', $e->getMessage());
         });
         $exceptions->dontReport(\App\Exceptions\PeriodeTerkunciException::class);
+
+        // 2026-12-30 — "CSRF token mismatch." (419) diganti penjelasan untuk user.
+        // Biasanya muncul kalau halaman (POS di tablet / aplikasi Kasir POS) lama
+        // terbuka dan sesi login sudah habis. Server menolak SEBELUM memproses
+        // apa pun, jadi tidak ada data yang tersimpan. Laravel mengubah
+        // TokenMismatchException menjadi HttpException 419 sebelum callback ini.
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, \Illuminate\Http\Request $request) {
+            if ($e->getStatusCode() !== 419) {
+                return null;
+            }
+
+            $pesan = 'Sesi login Anda sudah habis karena halaman ini terlalu lama dibuka. '
+                . 'Data yang baru Anda kirim BELUM tersimpan. '
+                . 'Silakan muat ulang halaman (refresh), login ulang bila diminta, lalu ulangi lagi.';
+
+            if ($request->expectsJson()) {
+                return response()->json(['success' => false, 'message' => $pesan, 'sesi_habis' => true], 419);
+            }
+
+            return auth()->check()
+                ? back()->with('error', $pesan)
+                : redirect()->guest(route('login'))->with('error', $pesan);
+        });
     })->create();

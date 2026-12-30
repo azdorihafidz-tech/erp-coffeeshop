@@ -125,18 +125,6 @@ Route::get('/app-info', function (\App\Support\Branding $brand) {
     return response()->json(['erp' => true] + $brand->untukAplikasi());
 })->name('app.info');
 
-// Penjaga sesi (<x-sesi-penjaga />) — memperpanjang sesi & memberi token CSRF
-// terbaru ke halaman yang lama terbuka (POS di tablet/APK). Sengaja di luar
-// grup auth: kalau sesi sudah habis jawabannya login=false, bukan redirect.
-// auth()->check() dipanggil DULU supaya "Ingat saya" sempat memasukkan user
-// lagi (sesi baru) sebelum token diambil.
-Route::get('/sesi/token', function () {
-    $login = auth()->check();
-    return response()
-        ->json(['token' => csrf_token(), 'login' => $login])
-        ->header('Cache-Control', 'no-store, private');
-})->name('sesi.token');
-
 // ===== ANTRIAN PRODUKSI — DISPLAY PUBLIK (tanpa auth) =====
 Route::get('/antrian/display/{cabang}', [AntrianDisplayController::class, 'show'])->name('antrian.display');
 Route::get('/antrian/data/{cabang}',    [AntrianDisplayController::class, 'data'])->name('antrian.data');
