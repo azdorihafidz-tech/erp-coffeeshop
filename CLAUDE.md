@@ -1213,6 +1213,15 @@ Yang dicek di semua kondisi:
 - DB dev `erp_coffeeshop` sudah menjalankan migration 4.66 + seeder, dengan centangan bawaan yang sama dengan deploy.
 - Halaman Kamus memakai variabel CSS `--brand-*` yang tidak didefinisikan (sudah ada sebelumnya, tidak diubah).
 
+### 4.67 🟡 Bukti Pembayaran Bisa Dibuka di Server + Penjaga Sesi (CSRF token mismatch) (2026-12-22/30)
+
+- **Bukti pembayaran QRIS/Transfer** (commit `8061bf8`, sudah di-pull di go-live): `storage_url()` membuat `/storage/...` → 404 di server (tanpa symlink, `.htaccess ^storage/ [L]`). Sekarang `/asset/...` (StorageAssetController). Foto karyawan (`Storage::url`) ikut. Test `BuktiPembayaranUrlTest`. Catatan go-live: Deploy HEAD Commit ditolak cPanel "uncommitted changes" (ada file berubah langsung di server) — belum dicek (`git status` lewat Terminal).
+- **"CSRF token mismatch" di POS aplikasi Kasir POS**: halaman WebView tetap di memori saat layar mati; sesi server habis setelah 120 menit diam → Proses Order ditolak 419 (data aman, tidak ada yang tersimpan). Owner pilih **A + B**:
+  - Route publik `GET /sesi/token` (`sesi.token`) → `{token, login}` (`auth()->check()` dulu supaya "Ingat saya" sempat memasukkan user lagi), `no-store`.
+  - `<x-sesi-penjaga />` paling awal di `<head>` `layouts/app`. **A**: token diperbarui tiap 10 menit DAN saat halaman tampil lagi (`visibilitychange`/`pageshow`/`focus`/`online`; timer berhenti saat layar mati di APK) → `meta csrf-token` + semua `input[name=_token]` + jQuery. **B**: `fetch()` non-GET ke ERP sendiri selalu memakai token terbaru (header + `_token` di FormData/URLSearchParams/JSON, menimpa konstanta `'{{ csrf_token() }}'` lama di POS); kalau tetap 419 → ambil token, kirim ulang **sekali** tanpa reload (keranjang tidak hilang; 419 = belum diproses, aman). Sesi benar-benar habis → jawaban 419 "Sesi login habis…" + pita merah "Muat ulang". APK tidak perlu dibangun ulang.
+  - Uji: simulasi Node 11/11 (coba ulang, sesi habis tanpa kirim ulang, token konstanta ditimpa, GET/domain lain tidak disentuh, pageshow), HTTP lokal (token = sesi, `no-store`, token basi 419, token baru 302). `SesiPenjagaTest` 3 ditulis tapi **belum dijalankan** — komputer ini (Laragon MySQL 5.7) gagal `migrate:fresh` (FK `absensis`); jalankan di XAMPP/MariaDB.
+  - Saran ke kasir: centang **Ingat saya** saat login di tablet.
+
 ---
 
 ## 5. STRATEGI PENGEMBANGAN
